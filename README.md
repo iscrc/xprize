@@ -14,4 +14,6 @@
 
 [Boids](https://iscrc.github.io/xprize/boids.html)
 
-  [How to vide code boids](boids_simulation_specification_ai_prompt_template.md)
+>  [How to vibe code boids](boids_simulation_specification_ai_prompt_template.md)
+
+[Finite Element Analysis of hull in ice](https://iscrc.github.io/xprize/hull_design.html)
