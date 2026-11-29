@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Democracy Table Simulator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Layout: controls left, the table's scatter in the centre, issues with their sliders on the right. */
+  --bg: #eef0f3;
+  --panel: #ffffff;
+  --ink: #1b2230;
+  --muted: #5d6675;
+  --line: #dbe0e7;
+  --accent: #2b5fd9;
+  --contra: #d4602a;
+  --swing: #8b95a3;
+  --yes: #2f6fd6;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11141a; --panel: #191e26; --ink: #e5e8ee; --muted: #98a1ae; --line: #2a313c;
+    --accent: #7ea4ff; --contra: #f08a55; --swing: #8e97a5; --yes: #6f9dff;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11141a; --panel: #191e26; --ink: #e5e8ee; --muted: #98a1ae; --line: #2a313c;
+  --accent: #7ea4ff; --contra: #f08a55; --swing: #8e97a5; --yes: #6f9dff;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 14px; line-height: 1.45; }
+header { padding: 18px 20px 6px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; }
+h1 { font-size: 20px; font-weight: 600; margin: 0; text-wrap: balance; }
+header p { margin: 0; color: var(--muted); max-width: 70ch; }
+main { display: grid; grid-template-columns: 270px minmax(0, 1fr) 330px; gap: 14px; padding: 12px 20px 24px; }
+@media (max-width: 1150px) { main { grid-template-columns: 260px minmax(0, 1fr); } #issuesPanel { grid-column: 1 / -1; } }
+@media (max-width: 760px) { main { grid-template-columns: 1fr; padding: 10px 16px 20px; } }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.panel h2 { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 0; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+button { font: inherit; font-weight: 500; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 7px; padding: 6px 12px; cursor: pointer; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+:root[data-theme="dark"] button.primary { color: #0d1220; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) button.primary { color: #0d1220; } }
+button:hover { filter: brightness(1.05); }
+button:focus-visible, input:focus-visible, .issue:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+label { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
+label span.v { font-family: var(--font-mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+input[type=range] { width: 100%; accent-color: var(--accent); margin: 2px 0 0; }
+.field { display: flex; flex-direction: column; gap: 2px; }
+.hint { font-size: 12px; color: var(--muted); margin: 0; }
+canvas { display: block; width: 100%; }
+#hist { height: 92px; }
+.legend { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); }
+.legend b { font-weight: 500; }
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.stat { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
+.stat .n { font-family: var(--font-mono); font-size: 18px; font-variant-numeric: tabular-nums; }
+.stat .l { font-size: 11.5px; color: var(--muted); }
+#log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; max-height: 190px; overflow-y: auto; }
+#log li { display: flex; gap: 6px; }
+#log .t { font-family: var(--font-mono); color: var(--muted); min-width: 44px; font-variant-numeric: tabular-nums; }
+#log .pass { color: var(--yes); font-weight: 500; }
+#log .fail { color: var(--contra); font-weight: 500; }
+#plotPanel { gap: 8px; }
+#plot { height: min(68vh, 620px); min-height: 360px; cursor: pointer; }
+.plotHead { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.plotHead .sel { font-size: 13px; color: var(--muted); }
+#issues { display: flex; flex-direction: column; gap: 6px; }
+.issue { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; display: grid; grid-template-columns: 22px 1fr; gap: 2px 8px; cursor: pointer; }
+.issue.selected { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.issue.flash { animation: flash 1.2s ease-out; }
+@keyframes flash { from { background: color-mix(in srgb, var(--accent) 22%, transparent); } to { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { .issue.flash { animation: none; } }
+.badge { width: 22px; height: 22px; border-radius: 50%; color: #fff; font-family: var(--font-mono); font-size: 12px; display: grid; place-items: center; grid-row: span 3; }
+.issue .name { font-weight: 500; font-size: 13.5px; }
+.issue .meta { font-size: 12px; color: var(--muted); font-family: var(--font-mono); font-variant-numeric: tabular-nums; display: flex; gap: 10px; flex-wrap: wrap; }
+.bar { height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--contra) 55%, transparent); overflow: hidden; margin-top: 3px; }
+.bar i { display: block; height: 100%; background: var(--yes); }
+.issue .div { grid-column: 2; display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+.issue .div input { flex: 1; }
+.issue .div span { font-family: var(--font-mono); min-width: 32px; text-align: right; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Democracy Table Simulator</h1>
+  <p>150 parents talk to the table each step. It shares the table's summary, then reads each parent's sentiment on every open issue. An issue that becomes unanimous is retired and replaced.</p>
+</header>
+<main>
+  <section class="panel" aria-label="Controls">
+    <h2>Run</h2>
+    <div class="row">
+      <button id="play" class="primary">Pause</button>
+      <button id="step">Step</button>
+      <button id="reset">Restart</button>
+    </div>
+    <div class="field">
+      <label for="weights" style="justify-content:flex-start;gap:8px;align-items:center"><input id="weights" type="checkbox" checked> Weight voices</label>
+      <p class="hint">On: dissent fades once a majority passes the issue's threshold (50% at divisiveness 0, 95% at 1). Below the threshold, the most extreme voices on both sides fade instead. Weights recover slowly otherwise.</p>
+    </div>
+    <div class="field">
+      <label for="speed">Speed <span class="v" id="speedV"></span></label>
+      <input id="speed" type="range" min="1" max="30" step="1" value="8">
+    </div>
+    <h2>Parents</h2>
+    <div class="field">
+      <label for="variance">Spread of parent types <span class="v" id="varV"></span></label>
+      <input id="variance" type="range" min="0" max="1" step="0.01" value="0.25">
+      <p class="hint">0: every parent is a swing voter. 1: types are spread evenly from contrarian to agreeable.</p>
+    </div>
+    <canvas id="hist" aria-label="Distribution of parent types"></canvas>
+    <div class="legend"><b style="color:var(--contra)">Contrarian</b><b style="color:var(--swing)">Swing</b><b style="color:var(--yes)">Goes with majority</b></div>
+    <h2>Table so far</h2>
+    <div class="stats">
+      <div class="stat"><div class="n" id="sStep">0</div><div class="l">steps</div></div>
+      <div class="stat"><div class="n" id="sRes">0</div><div class="l">issues settled</div></div>
+      <div class="stat"><div class="n" id="sPass">0</div><div class="l">passed unanimously</div></div>
+      <div class="stat"><div class="n" id="sFail">0</div><div class="l">rejected unanimously</div></div>
+    </div>
+    <ul id="log" aria-label="Settled issues"></ul>
+  </section>
+
+  <section class="panel" id="plotPanel" aria-label="Issue map">
+    <div class="plotHead">
+      <h2>Where each issue stands</h2>
+      <span class="sel" id="selInfo">Click an issue to see its parents</span>
+    </div>
+    <canvas id="plot" aria-label="Scatter plot of issues by overall sentiment and intensity"></canvas>
+    <p class="hint">Each numbered dot is an issue: left to right is the parents' average sentiment from hard against to hard for, bottom to top is how strongly they feel. Tails show the last 30 steps. The selected issue also shows every parent as a dot coloured by type and sized by weight; a hollow ring means zero weight.</p>
+  </section>
+
+  <section class="panel" id="issuesPanel" aria-label="Issues">
+    <h2>Open issues</h2>
+    <p class="hint">Drag a slider to change how divisive an issue is. A replacement issue keeps its slot's setting.</p>
+    <div id="issues"></div>
+  </section>
+</main>
+
+<script>
+(() => {
+const N = 150, SLOTS = 10, TRAIL = 30;
+const COLORS = ['#3b7fd0','#e07a2f','#2e9e6b','#c8456c','#7d5bc7','#b38a12','#249fae','#94653f','#cf55a0','#5b8f24'];
+const POOL = [
+  'Phones banned in class','Later start time (9:30)','Homework-free weekends','Coding from Grade 1',
+  'Outdoor classroom Fridays','Year-round calendar','School uniforms','Narrative reports instead of letter grades',
+  'Pink field-trip buses','Mandatory school garden','Chess as a credit course','Personal finance in Grade 7',
+  'No junk food at school events','Student-led parent conferences','45-minute recess','Bring back cursive',
+  'AI tutors in class','Debate club for all','Music practice in place of homework','Silent reading every morning',
+  'Opt out of standardized tests','Overnight outdoor-ed trips','French immersion from K','Four-day week for seniors',
+  'Mixed-age math groups','Latin elective','Robotics lab fundraiser','Shorter summer break',
+  'Community service hours','Pets in classrooms','Standing desks','Weekly assemblies'
+];
+const DEFAULT_DIV = [0.05,0.15,0.25,0.35,0.45,0.55,0.65,0.75,0.85,0.95];
+
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const randn = () => { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+
+let types = new Float64Array(N);
+let issues = [], poolIdx = 0, stepN = 0, settled = 0, passed = 0, failed = 0;
+let selected = 0, running = true, useWeights = true, acc = 0, last = performance.now();
+let ghosts = [];
+
+function sampleTypes(v) {
+  for (let j = 0; j < N; j++) {
+    if (v <= 0) { types[j] = 0.5; continue; }
+    if (v >= 0.995) { types[j] = Math.random(); continue; }
+    const sd = 0.3 * v / (1 - v);
+    let t, k = 0;
+    do { t = 0.5 + sd * randn(); k++; } while ((t < 0 || t > 1) && k < 60);
+    types[j] = (t < 0 || t > 1) ? Math.random() : t;
+  }
+}
+
+function nextName() { const n = POOL[poolIdx % POOL.length]; poolIdx++; return n; }
+
+function makeIssue(slot, d) {
+  const x = new Float64Array(N), y = new Float64Array(N), camp = new Int8Array(N), W = new Float64Array(N).fill(1);
+  for (let j = 0; j < N; j++) {
+    x[j] = clamp(0.3 * randn(), -1, 1);
+    y[j] = clamp(0.3 + 0.1 * randn(), 0, 1);
+    camp[j] = Math.random() < 0.5 ? -1 : 1;
+  }
+  return { slot, name: nextName(), d, merit: Math.random() < 0.5 ? -1 : 1, x, y, camp, W, age: 0, trail: [], X: 0, Y: 0.3, p: 0.5 };
+}
+
+// The table's summary counts each parent by their weight on this issue.
+function summarize(is) {
+  let sw = 0, sx = 0, sy = 0, f = 0, zero = 0;
+  for (let j = 0; j < N; j++) {
+    const w = is.W[j];
+    sw += w; sx += w * is.x[j]; sy += w * is.y[j]; if (is.x[j] > 0) f += w; if (w === 0) zero++;
+  }
+  if (sw < 1e-9) { is.W.fill(1); return summarize(is); }
+  is.X = sx / sw; is.Y = sy / sw; is.p = f / sw; is.zero = zero;
+  let sumW = 0; for (let j = 0; j < N; j++) sumW += is.W[j]; is.avgW = sumW / N;
+}
+const threshold = d => 0.5 + 0.45 * d;
+
+function step() {
+  stepN++;
+  for (let i = 0; i < SLOTS; i++) {
+    const is = issues[i];
+    // The table hears every parent, then shares its summary with each of them.
+    const m = is.X, p = is.p, s = p > 0.5 ? 1 : p < 0.5 ? -1 : 0;
+    const split = 1 - Math.abs(2 * p - 1), d = is.d;
+    for (let j = 0; j < N; j++) {
+      const w = 2 * types[j] - 1, swing = 1 - Math.abs(w);
+      let x = is.x[j];
+      x += 0.07 * (1 - d) * is.merit      // persuasion by the evidence
+         + 0.07 * d * is.camp[j]           // loyalty to a camp on divisive issues
+         + 0.07 * w * s                    // agreeable parents join the majority, contrarians oppose it
+         + 0.05 * swing * (m - x)          // swing parents move with the table's summary
+         + 0.035 * randn();
+      x = clamp(x, -1, 1);
+      is.x[j] = x;
+      const minority = s !== 0 && Math.sign(x) !== s;
+      const tgt = 0.08 + 0.75 * d * split + 0.1 * d * Math.abs(x) + 0.25 * Math.max(0, -w) * (minority ? 1 : 0.4);
+      is.y[j] = clamp(is.y[j] + 0.15 * (tgt - is.y[j]) + 0.02 * randn(), 0, 1);
+    }
+    if (useWeights) {
+      // Above the divisiveness-adjusted majority, dissenters fade.
+      // Below it, the most extreme voices on both sides fade, so the middle counts for more.
+      const thr = threshold(d), maj = Math.max(p, 1 - p);
+      for (let j = 0; j < N; j++) {
+        let w = is.W[j];
+        const x = is.x[j], dissent = s !== 0 && Math.sign(x) !== s;
+        if (maj > thr && dissent) w *= 0.95;
+        else if (maj <= thr && d > 0) w *= 1 - 0.04 * d * x * x;
+        else w += 0.005 * (1 - w);
+        is.W[j] = w < 0.02 ? 0 : w;
+      }
+    }
+    summarize(is);
+    is.age++;
+    is.trail.push([is.X, is.Y]);
+    if (is.trail.length > TRAIL) is.trail.shift();
+    if (is.p === 1 || is.p === 0) settle(i);
+  }
+  ghosts = ghosts.filter(g => --g.life > 0);
+}
+
+function settle(i) {
+  const old = issues[i], pass = old.p === 1;
+  settled++; pass ? passed++ : failed++;
+  ghosts.push({ X: old.X, Y: old.Y, color: COLORS[i], life: 25, pass });
+  const li = document.createElement('li');
+  li.innerHTML = `<span class="t">#${stepN}</span><span><span class="${pass ? 'pass' : 'fail'}">${pass ? 'Passed' : 'Rejected'}</span> ${old.name} <span style="color:var(--muted)">after ${old.age} steps</span></span>`;
+  $('log').prepend(li);
+  while ($('log').children.length > 40) $('log').lastChild.remove();
+  issues[i] = makeIssue(i, old.d);
+  summarize(issues[i]);
+  rows[i].el.classList.remove('flash'); void rows[i].el.offsetWidth; rows[i].el.classList.add('flash');
+  rows[i].name.textContent = issues[i].name;
+}
+
+/* ---------- issue list ---------- */
+const rows = [];
+function buildRows() {
+  const box = $('issues'); box.innerHTML = '';
+  rows.length = 0;
+  for (let i = 0; i < SLOTS; i++) {
+    const el = document.createElement('div');
+    el.className = 'issue'; el.tabIndex = 0;
+    el.innerHTML = `<div class="badge" style="background:${COLORS[i]}">${i + 1}</div>
+      <div class="name"></div>
+      <div><div class="meta"><span class="pct"></span><span class="int"></span><span class="age"></span><span class="wt"></span></div><div class="bar"><i></i></div></div>
+      <div class="div"><label for="div${i}" style="display:inline">Divisive</label><input id="div${i}" type="range" min="0" max="1" step="0.01"><span></span></div>`;
+    const r = { el, name: el.querySelector('.name'), pct: el.querySelector('.pct'), int: el.querySelector('.int'), age: el.querySelector('.age'), wt: el.querySelector('.wt'), bar: el.querySelector('.bar i'), slider: el.querySelector('input'), dv: el.querySelector('.div span') };
+    r.name.textContent = issues[i].name;
+    r.slider.value = issues[i].d;
+    r.slider.addEventListener('input', () => { issues[i].d = +r.slider.value; r.dv.textContent = (+r.slider.value).toFixed(2); });
+    r.slider.addEventListener('click', e => e.stopPropagation());
+    el.addEventListener('click', () => select(i));
+    el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(i); } });
+    box.appendChild(el); rows.push(r);
+  }
+}
+function updateRows() {
+  for (let i = 0; i < SLOTS; i++) {
+    const is = issues[i], r = rows[i];
+    r.pct.textContent = `${Math.round(is.p * 100)}% for`;
+    r.int.textContent = `intensity ${is.Y.toFixed(2)}`;
+    r.age.textContent = `${is.age} steps`;
+    r.wt.textContent = useWeights ? `dissent fades above ${Math.round(threshold(is.d) * 100)}% · ${is.zero} at zero weight` : '';
+    r.bar.style.width = (is.p * 100) + '%';
+    r.dv.textContent = is.d.toFixed(2);
+    r.el.classList.toggle('selected', i === selected);
+  }
+  $('sStep').textContent = stepN; $('sRes').textContent = settled; $('sPass').textContent = passed; $('sFail').textContent = failed;
+  $('selInfo').textContent = `Showing parents for ${selected + 1}: ${issues[selected].name}`;
+}
+function select(i) { selected = i; updateRows(); draw(); }
+
+/* ---------- drawing ---------- */
+function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+function fit(c) {
+  const dpr = window.devicePixelRatio || 1, r = c.getBoundingClientRect();
+  const w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return [g, r.width, r.height];
+}
+function hexMix(a, b, t) {
+  const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16);
+  const ch = s => Math.round(((pa >> s) & 255) * (1 - t) + ((pb >> s) & 255) * t);
+  return `rgb(${ch(16)},${ch(8)},${ch(0)})`;
+}
+function typeColor(t, C) { return t < 0.5 ? hexMix(C.contra, C.swing, t * 2) : hexMix(C.swing, C.yes, (t - 0.5) * 2); }
+function palette() { return { ink: css('--ink'), muted: css('--muted'), line: css('--line'), panel: css('--panel'), contra: css('--contra'), swing: css('--swing'), yes: css('--yes'), accent: css('--accent') }; }
+
+function drawHist() {
+  const [g, W, H] = fit($('hist')), C = palette(), B = 25, bins = new Array(B).fill(0);
+  for (let j = 0; j < N; j++) bins[Math.min(B - 1, Math.floor(types[j] * B))]++;
+  const mx = Math.max(...bins), bw = W / B;
+  g.clearRect(0, 0, W, H);
+  g.strokeStyle = C.line; g.beginPath(); g.moveTo(0, H - 0.5); g.lineTo(W, H - 0.5); g.stroke();
+  for (let b = 0; b < B; b++) {
+    const h = bins[b] / mx * (H - 6);
+    g.fillStyle = typeColor((b + 0.5) / B, C);
+    g.fillRect(b * bw + 1, H - h, bw - 2, h);
+  }
+}
+
+function draw() {
+  const [g, W, H] = fit($('plot')), C = palette();
+  const L = 54, R = 18, T = 16, Bm = 46, pw = W - L - R, ph = H - T - Bm;
+  const sx = v => L + (v + 1) / 2 * pw, sy = v => T + (1 - v) * ph;
+  g.clearRect(0, 0, W, H);
+  g.font = '12px "IBM Plex Sans", system-ui, sans-serif';
+  // grid
+  g.strokeStyle = C.line; g.lineWidth = 1; g.fillStyle = C.muted;
+  for (const v of [-1, -0.5, 0, 0.5, 1]) {
+    g.beginPath(); g.setLineDash(v === 0 ? [4, 4] : []); g.moveTo(sx(v) + 0.5, T); g.lineTo(sx(v) + 0.5, T + ph); g.stroke();
+  }
+  g.setLineDash([]);
+  g.textAlign = 'right'; g.textBaseline = 'middle';
+  for (const v of [0, 0.25, 0.5, 0.75, 1]) {
+    g.beginPath(); g.moveTo(L, sy(v) + 0.5); g.lineTo(L + pw, sy(v) + 0.5); g.stroke();
+    g.fillText(v.toFixed(2), L - 8, sy(v));
+  }
+  g.textAlign = 'center'; g.textBaseline = 'top';
+  g.fillText('Hard against', sx(-1) + 36, T + ph + 8);
+  g.fillText('−0.5', sx(-0.5), T + ph + 8);
+  g.fillText('Split', sx(0), T + ph + 8);
+  g.fillText('+0.5', sx(0.5), T + ph + 8);
+  g.fillText('Hard for', sx(1) - 28, T + ph + 8);
+  g.fillStyle = C.ink; g.font = '500 12px "IBM Plex Sans", system-ui, sans-serif';
+  g.fillText('Average sentiment', L + pw / 2, T + ph + 26);
+  g.save(); g.translate(14, T + ph / 2); g.rotate(-Math.PI / 2); g.textBaseline = 'middle'; g.fillText('Intensity', 0, 0); g.restore();
+
+  // selected issue's parents
+  const sel = issues[selected];
+  for (let j = 0; j < N; j++) {
+    const w = sel.W[j], col = typeColor(types[j], C);
+    g.beginPath(); g.arc(sx(sel.x[j]), sy(sel.y[j]), 1.6 + 2.2 * w, 0, Math.PI * 2);
+    if (w === 0) { g.globalAlpha = 0.45; g.strokeStyle = col; g.lineWidth = 1; g.stroke(); }
+    else { g.globalAlpha = 0.2 + 0.5 * w; g.fillStyle = col; g.fill(); }
+  }
+  g.globalAlpha = 1;
+
+  // ghosts of settled issues
+  for (const gh of ghosts) {
+    g.globalAlpha = gh.life / 25; g.strokeStyle = gh.color; g.lineWidth = 2;
+    g.beginPath(); g.arc(sx(gh.X), sy(gh.Y), 14 + (25 - gh.life) * 0.8, 0, Math.PI * 2); g.stroke();
+    g.fillStyle = gh.color; g.font = '600 11px "IBM Plex Sans", system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'bottom';
+    g.fillText(gh.pass ? 'passed' : 'rejected', sx(gh.X), sy(gh.Y) - 18 - (25 - gh.life) * 0.8);
+  }
+  g.globalAlpha = 1;
+
+  // trails then dots
+  for (let i = 0; i < SLOTS; i++) {
+    const tr = issues[i].trail; if (tr.length < 2) continue;
+    g.strokeStyle = COLORS[i]; g.lineWidth = 1.5;
+    for (let k = 1; k < tr.length; k++) {
+      g.globalAlpha = (k / tr.length) * 0.6;
+      g.beginPath(); g.moveTo(sx(tr[k - 1][0]), sy(tr[k - 1][1])); g.lineTo(sx(tr[k][0]), sy(tr[k][1])); g.stroke();
+    }
+  }
+  g.globalAlpha = 1;
+  g.font = '600 11px "IBM Plex Mono", ui-monospace, monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (let i = 0; i < SLOTS; i++) {
+    const is = issues[i], X = sx(is.X), Y = sy(is.Y);
+    if (i === selected) { g.strokeStyle = C.ink; g.lineWidth = 2; g.beginPath(); g.arc(X, Y, 14, 0, Math.PI * 2); g.stroke(); }
+    g.fillStyle = COLORS[i]; g.beginPath(); g.arc(X, Y, 10, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = C.panel; g.lineWidth = 1.5; g.stroke();
+    g.fillStyle = '#fff'; g.fillText(String(i + 1), X, Y + 0.5);
+  }
+  plotGeom = { sx, sy };
+}
+let plotGeom = null;
+
+$('plot').addEventListener('click', e => {
+  if (!plotGeom) return;
+  const r = $('plot').getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+  let best = -1, bd = 22 * 22;
+  for (let i = 0; i < SLOTS; i++) {
+    const dx = plotGeom.sx(issues[i].X) - mx, dy = plotGeom.sy(issues[i].Y) - my, dd = dx * dx + dy * dy;
+    if (dd < bd) { bd = dd; best = i; }
+  }
+  if (best >= 0) select(best);
+});
+
+/* ---------- controls ---------- */
+function setVar() { const v = +$('variance').value; $('varV').textContent = v.toFixed(2); sampleTypes(v); drawHist(); }
+$('variance').addEventListener('input', setVar);
+$('speed').addEventListener('input', () => $('speedV').textContent = $('speed').value + ' steps/s');
+$('play').addEventListener('click', () => { running = !running; $('play').textContent = running ? 'Pause' : 'Play'; last = performance.now(); });
+$('step').addEventListener('click', () => { step(); updateRows(); draw(); });
+$('reset').addEventListener('click', init);
+$('weights').addEventListener('change', () => {
+  useWeights = $('weights').checked;
+  if (!useWeights) for (const is of issues) { is.W.fill(1); summarize(is); }
+  updateRows(); draw();
+});
+
+function init() {
+  stepN = settled = passed = failed = 0; poolIdx = Math.floor(Math.random() * POOL.length); ghosts = [];
+  const keep = issues.length ? issues.map(is => is.d) : DEFAULT_DIV;
+  issues = []; for (let i = 0; i < SLOTS; i++) { issues.push(makeIssue(i, keep[i])); summarize(issues[i]); }
+  $('log').innerHTML = '';
+  buildRows(); updateRows(); draw();
+}
+
+function loop(now) {
+  if (running) {
+    acc += (now - last) / 1000 * +$('speed').value;
+    let n = 0;
+    while (acc >= 1 && n < 10) { step(); acc -= 1; n++; }
+    if (acc > 10) acc = 0;
+    if (n) updateRows();
+  }
+  last = now;
+  draw();
+  requestAnimationFrame(loop);
+}
+
+new ResizeObserver(() => { drawHist(); draw(); }).observe($('plot'));
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', drawHist);
+new MutationObserver(drawHist).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+$('speedV').textContent = $('speed').value + ' steps/s';
+setVar();
+init();
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
