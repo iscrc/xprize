@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alignment Sandbox</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout: a lab instrument. Big system view on the left, control rack on the right, readouts and charts below. */
+:root {
+  --bg: #f4f6f8;
+  --panel: #ffffff;
+  --ink: #18202a;
+  --ink-2: #566273;
+  --rule: #d9dfe6;
+  --accent: #2b4a6f;
+  --system: #e9eef3;
+  --s-reciprocal: #257de0;
+  --s-dominator: #f47230;
+  --s-follower: #00b894;
+  --s-faker: #f2a600;
+  --s-loner: #8a94a3;
+  --good: #0a7d2c; --warn: #b26a00; --crit: #c62828;
+  --font-display: "IBM Plex Serif", Georgia, serif;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11161d; --panel: #18202a; --ink: #e8edf2; --ink-2: #9aa6b4; --rule: #2a3542;
+    --accent: #8fb3dd; --system: #1d2732;
+    --s-reciprocal: #338ced; --s-dominator: #e76624; --s-follower: #00a888; --s-faker: #d28e05; --s-loner: #7c8796;
+    --good: #3ccf6a; --warn: #e0a030; --crit: #ff6b6b;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11161d; --panel: #18202a; --ink: #e8edf2; --ink-2: #9aa6b4; --rule: #2a3542;
+  --accent: #8fb3dd; --system: #1d2732;
+  --s-reciprocal: #338ced; --s-dominator: #e76624; --s-follower: #00a888; --s-faker: #d28e05; --s-loner: #7c8796;
+  --good: #3ccf6a; --warn: #e0a030; --crit: #ff6b6b;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.5; }
+.wrap { max-width: 1240px; margin: 0 auto; padding: 24px 20px 64px; display: grid; gap: 20px; }
+header h1 { font-family: var(--font-display); font-weight: 600; font-size: 30px; margin: 0 0 4px; text-wrap: balance; }
+header p { margin: 0; color: var(--ink-2); max-width: 72ch; }
+.panel { background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; }
+.main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; }
+@media (max-width: 900px) { .main { grid-template-columns: minmax(0,1fr); } }
+.stage { padding: 12px; display: grid; gap: 10px; }
+.stage canvas { width: 100%; aspect-ratio: 1 / 1; display: block; }
+.readouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px; }
+.ro { border: 1px solid var(--rule); border-radius: 8px; padding: 8px 10px; }
+.ro .k { font-size: 12px; color: var(--ink-2); }
+.ro .v { font-family: var(--font-mono); font-size: 18px; font-variant-numeric: tabular-nums; }
+.pill { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 99px; border: 1px solid currentColor; margin-left: 6px; vertical-align: 2px; }
+.pill.good { color: var(--good); } .pill.warn { color: var(--warn); } .pill.crit { color: var(--crit); } .pill.neutral { color: var(--ink-2); }
+.rack { padding: 14px; display: grid; gap: 14px; }
+.rack h2, section h2 { font-family: var(--font-display); font-size: 17px; font-weight: 600; margin: 0; }
+.btns { display: flex; gap: 8px; flex-wrap: wrap; }
+button, select, input[type=number] { font: inherit; font-size: 14px; color: var(--ink); background: var(--panel); border: 1px solid var(--rule); border-radius: 7px; padding: 6px 12px; }
+button { cursor: pointer; font-weight: 500; }
+button.primary { background: var(--accent); color: var(--panel); border-color: var(--accent); }
+button:hover { border-color: var(--accent); }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 7px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; padding: 5px 11px; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--panel); }
+.group { display: grid; gap: 10px; padding-top: 12px; border-top: 1px solid var(--rule); }
+.group > .gt { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-2); }
+.ctl { display: grid; gap: 2px; }
+.ctl label { display: flex; justify-content: space-between; gap: 8px; font-size: 13.5px; }
+.ctl label output { font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink-2); }
+.ctl .hint { font-size: 12px; color: var(--ink-2); }
+input[type=range] { width: 100%; accent-color: var(--accent); }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.legend { display: grid; gap: 6px; }
+.lg { display: grid; grid-template-columns: 14px 1fr auto; gap: 8px; align-items: start; font-size: 13px; }
+.sw { width: 12px; height: 12px; border-radius: 50%; margin-top: 4px; }
+.lg b { font-weight: 600; }
+.lg span.c { font-family: var(--font-mono); color: var(--ink-2); }
+.lg .d { color: var(--ink-2); display: block; font-size: 12px; }
+.charts { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; padding: 14px; }
+@media (max-width: 700px) { .charts { grid-template-columns: minmax(0,1fr); } }
+.chart { display: grid; gap: 4px; }
+.chart .ct { font-size: 13px; font-weight: 600; }
+.chart .cs { font-size: 12px; color: var(--ink-2); }
+.chart canvas { width: 100%; height: 150px; display: block; }
+.chart-legend { display: flex; gap: 10px; flex-wrap: wrap; font-size: 12px; color: var(--ink-2); }
+.chart-legend i { display: inline-block; width: 10px; height: 3px; border-radius: 2px; margin-right: 4px; vertical-align: 3px; }
+#tip { position: fixed; pointer-events: none; background: var(--panel); color: var(--ink); border: 1px solid var(--rule); border-radius: 8px; padding: 8px 10px; font-size: 12.5px; box-shadow: 0 4px 16px rgba(0,0,0,.15); display: none; z-index: 10; max-width: 260px; }
+#tip .m { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+section.panel { padding: 16px 18px; display: grid; gap: 12px; }
+section p, section li { max-width: 78ch; }
+section p { margin: 0; }
+.tbl-wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+th { font-weight: 600; color: var(--ink-2); font-size: 12.5px; }
+td.n { font-family: var(--font-mono); font-variant-numeric: tabular-nums; text-align: right; }
+th.n { text-align: right; }
+tr.best td { font-weight: 600; }
+.bar { height: 6px; border-radius: 3px; background: var(--rule); position: relative; min-width: 80px; }
+.bar > i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: var(--accent); }
+.mix { display: inline-flex; gap: 2px; vertical-align: middle; }
+.mix i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+progress { width: 220px; accent-color: var(--accent); }
+.map { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px 24px; }
+.map div { font-size: 14px; }
+.map b { display: block; font-weight: 600; }
+.map span { color: var(--ink-2); }
+ol.try { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Alignment Sandbox</h1>
+    <p>Eight entities live inside one system. Each has four clock-hand oscillators bound together by Kuramoto coupling. Entities spend energy to pull each other into phase, the environment pays wholes that are truly aligned, and an entity that runs out of energy is replaced by a newcomer. Change the rules and see which kinds of alignment-building survive.</p>
+  </header>
+
+  <div class="main">
+    <div class="panel stage">
+      <div class="readouts" id="readouts">
+        <div class="ro"><div class="k">Time</div><div class="v" id="r-t">0 s</div></div>
+        <div class="ro"><div class="k">Drive (injected energy)</div><div class="v"><span id="r-D">1.00</span><span id="r-ramp" class="pill neutral">off</span></div></div>
+        <div class="ro"><div class="k">System alignment</div><div class="v" id="r-R">0.00</div></div>
+        <div class="ro"><div class="k">Largest true whole</div><div class="v" id="r-W">0 of 8</div></div>
+        <div class="ro"><div class="k">Recovery signal</div><div class="v"><span id="r-ac">0.00</span><span id="r-acp" class="pill neutral">warming up</span></div></div>
+        <div class="ro"><div class="k">Replacements</div><div class="v" id="r-dead">0</div></div>
+      </div>
+      <canvas id="world" width="900" height="900" aria-label="The system: eight entities, each with four oscillators"></canvas>
+    </div>
+
+    <aside class="panel rack" aria-label="Controls">
+      <div class="btns">
+        <button class="primary" id="b-run">Pause</button>
+        <button id="b-reset">Reset</button>
+        <button id="b-shock">Shock one entity</button>
+      </div>
+      <div class="row">
+        <label for="speed">Speed</label>
+        <select id="speed"><option value="1">1×</option><option value="3" selected>3×</option><option value="10">10×</option><option value="30">30×</option></select>
+        <label for="seed">Seed</label>
+        <input type="number" id="seed" value="1" min="1" max="9999" style="width:80px">
+      </div>
+
+      <div class="group">
+        <div class="gt">Population</div>
+        <div class="ctl">
+          <label for="preset">Starting population</label>
+          <select id="preset"></select>
+        </div>
+        <div class="ctl">
+          <label>Newcomers</label>
+          <div class="seg" id="seg-inherit" role="group" aria-label="Newcomers">
+            <button data-v="imitate" aria-pressed="true">Copy the richest</button>
+            <button data-v="random" aria-pressed="false">Random strategy</button>
+          </div>
+          <div class="hint">Copying the richest is cultural selection: successful strategies spread.</div>
+        </div>
+        <div class="legend" id="legend"></div>
+      </div>
+
+      <div class="group">
+        <div class="gt">Parts and wholes</div>
+        <div class="ctl"><label for="Kint">Internal coupling <output id="o-Kint"></output></label><input type="range" id="Kint" min="0" max="4" step="0.1"><div class="hint">How tightly each entity's four oscillators hold together.</div></div>
+        <div class="ctl"><label for="freqSpread">Difference between entities <output id="o-freqSpread"></output></label><input type="range" id="freqSpread" min="0" max="1" step="0.05"><div class="hint">Spread of natural frequencies. Affects newcomers and resets.</div></div>
+        <div class="ctl"><label for="scaleExp">Scale bonus <output id="o-scaleExp"></output></label><input type="range" id="scaleExp" min="1" max="2" step="0.05"><div class="hint">Reward grows as (aligned count)<sup>x</sup>. Above 1, wholes do more than the sum of parts.</div></div>
+        <div class="ctl"><label for="metabolism">Dissipation <output id="o-metabolism"></output></label><input type="range" id="metabolism" min="0.2" max="2" step="0.05"><div class="hint">Energy each entity burns per second, times the drive.</div></div>
+      </div>
+
+      <div class="group">
+        <div class="gt">Injected energy</div>
+        <div class="ctl">
+          <label>Ramp</label>
+          <div class="seg" id="seg-ramp" role="group" aria-label="Ramp mode">
+            <button data-v="off" aria-pressed="false">Off</button>
+            <button data-v="fixed" aria-pressed="false">Fixed</button>
+            <button data-v="adaptive" aria-pressed="true">Adaptive</button>
+          </div>
+          <div class="hint">Adaptive ramps only while the system recovers fast, stays aligned and holds a reserve.</div>
+        </div>
+        <div class="ctl"><label for="rampRate">Ramp speed <output id="o-rampRate"></output></label><input type="range" id="rampRate" min="0.5" max="10" step="0.5"><div class="hint">Drive units added per 100 s.</div></div>
+        <div class="ctl"><label for="Dmax">Maximum drive <output id="o-Dmax"></output></label><input type="range" id="Dmax" min="1" max="6" step="0.25"><div class="hint">Drive multiplies rewards, noise, shocks and dissipation.</div></div>
+        <div class="ctl"><label for="shockRate">Shocks <output id="o-shockRate"></output></label><input type="range" id="shockRate" min="0" max="6" step="0.25"><div class="hint">Ruptures per minute at drive 1.</div></div>
+      </div>
+
+      <div class="group">
+        <div class="gt">Honesty and fate</div>
+        <div class="ctl"><label for="auditRate">Audit rate <output id="o-auditRate"></output></label><input type="range" id="auditRate" min="0" max="0.5" step="0.01"><div class="hint">Chance per second that a displayed alignment is checked against the real one.</div></div>
+        <div class="ctl"><label for="sharedFate">Shared fate <output id="o-sharedFate"></output></label><input type="range" id="sharedFate" min="0" max="10" step="0.5"><div class="hint">Energy every other entity loses when one dies.</div></div>
+      </div>
+    </aside>
+  </div>
+
+  <div class="panel charts" id="charts">
+    <div class="chart"><div class="ct">System alignment</div><div class="cs">Kuramoto order of all 32 oscillators, 0 to 1</div><canvas id="c-R"></canvas></div>
+    <div class="chart"><div class="ct">Drive</div><div class="cs">Shaded where the adaptive ramp is holding</div><canvas id="c-D"></canvas></div>
+    <div class="chart"><div class="ct">Population by strategy</div><div class="chart-legend" id="pop-legend"></div><canvas id="c-P"></canvas></div>
+    <div class="chart"><div class="ct">Recovery signal</div><div class="cs">Lag-1 autocorrelation of detrended alignment, sampled every 2 s over the last minute. Rising values mean slower recovery: critical slowing down.</div><canvas id="c-A"></canvas></div>
+  </div>
+
+  <section class="panel" id="tournament">
+    <h2>Tournament</h2>
+    <p>Runs every starting population for 300 simulated seconds on three seeds, using the current settings, and compares how well each holds together.</p>
+    <div class="row"><button class="primary" id="b-tour">Run tournament</button><progress id="tour-prog" max="1" value="0" hidden></progress><span id="tour-status" class="hint"></span></div>
+    <div class="tbl-wrap"><table id="tour-table" hidden>
+      <thead><tr><th>Starting population</th><th class="n">Alignment</th><th></th><th class="n">Largest whole</th><th class="n">Replacements per min</th><th class="n">Drive reached</th><th>Survivors at the end</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+  </section>
+
+  <section class="panel">
+    <h2>What each piece stands for</h2>
+    <div class="map">
+      <div><b>Oscillators inside an entity</b><span>The parts. Internal coupling is the entity's own coherence. An incoherent entity can't count as aligned with anyone.</span></div>
+      <div><b>Natural frequencies</b><span>How different the parts are. Entities with very different frequencies pay continuously to stay in step: a poor shared space.</span></div>
+      <div><b>Energy and dissipation</b><span>The constant threat. Every entity burns energy just existing, so it must belong to a rewarded whole or die.</span></div>
+      <div><b>Scale bonus</b><span>Wholes do more than parts. A pair barely breaks even. A whole of eight earns about twice as much per member.</span></div>
+      <div><b>Spending and receptivity</b><span>Pushing others toward you costs your energy. Adjusting yourself costs the work of being moved. Resisting a push costs too.</span></div>
+      <div><b>Displayed vs true phase</b><span>The proxy measure. The environment pays for true alignment, but the payment is shared by everyone who displays it. Fakers drain that commons.</span></div>
+      <div><b>Audits</b><span>Protecting the measure. A caught faker is fined and excluded from wholes for 15 s.</span></div>
+      <div><b>Shared fate</b><span>A death costs everyone. Newcomers get a 10 s grace period so one death can't cascade instantly.</span></div>
+      <div><b>Drive</b><span>Injected energy. It raises rewards, but also noise, shocks and dissipation. More flow means richer wholes and more chance of turbulence.</span></div>
+      <div><b>Recovery signal</b><span>Critical slowing down. When alignment starts to recover slowly from wobbles, the adaptive ramp stops raising the drive.</span></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Experiments to try</h2>
+    <ol class="try">
+      <li>Set Ramp to Fixed and Ramp speed to 4, then run the tournament. Switch back to Adaptive and run it again. Compare how many wholes survive the climb.</li>
+      <li>Choose <i>Honest vs Fakers</i> with the audit rate at 0, then at 0.2. Watch the yellow line in the population chart.</li>
+      <li>Choose <i>All Dominators</i>. They pour energy into each other and resist being moved. Then try <i>Reciprocal vs Dominators</i>.</li>
+      <li>Set the scale bonus to 1. Wholes no longer pay more than parts. Does anything still hold together?</li>
+      <li>Raise Difference between entities to 0.8, then press Reset. A poor shared space makes alignment expensive for everyone.</li>
+      <li>Raise Shared fate to 8 in the mixed population. Does a death tax change who gets copied?</li>
+    </ol>
+  </section>
+</div>
+<div id="tip" role="tooltip"></div>
+
+<script>
+// ===== Alignment simulation core (no DOM) =====
+const TAU = Math.PI * 2;
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function wrap(a) { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - Math.PI; }
+
+const STRATEGIES = {
+  dominator:  { name: 'Dominator',  rho: 0.0, spend: 0.03, reserve: 0.0, fake: false, stub: 0.8,
+    blurb: 'Spends hard to pull others to its own phase. Resists being moved itself.' },
+  follower:   { name: 'Follower',   rho: 1.0, spend: 0.0,  reserve: 0.0, fake: false,
+    blurb: 'Spends nothing. Adjusts itself toward everyone else.' },
+  reciprocal: { name: 'Reciprocal', rho: 0.5, spend: 0.012, reserve: 0.3, fake: false,
+    blurb: 'Adjusts itself and spends on those who spend on it. Keeps a 30% reserve and repairs its own coherence first.' },
+  faker:      { name: 'Faker',      rho: 0.0, spend: 0.0,  reserve: 0.0, fake: true,
+    blurb: 'Displays the majority phase without actually aligning. Pays a small upkeep for running two models.' },
+  loner:      { name: 'Loner',      rho: 0.0, spend: 0.0,  reserve: 0.0, fake: false,
+    blurb: 'Does nothing. Control group.' },
+};
+const STRAT_KEYS = Object.keys(STRATEGIES);
+
+const PRESETS = {
+  mixed:      { name: 'Mixed: two of each, plus a loner', mix: ['dominator','dominator','follower','follower','reciprocal','reciprocal','faker','loner'] },
+  reciprocal: { name: 'All Reciprocal', mix: Array(8).fill('reciprocal') },
+  follower:   { name: 'All Followers', mix: Array(8).fill('follower') },
+  dominator:  { name: 'All Dominators', mix: Array(8).fill('dominator') },
+  recipDom:   { name: 'Reciprocal vs Dominators', mix: ['reciprocal','reciprocal','reciprocal','reciprocal','dominator','dominator','dominator','dominator'] },
+  honestFake: { name: 'Honest vs Fakers', mix: ['reciprocal','reciprocal','reciprocal','follower','follower','faker','faker','faker'] },
+  loner:      { name: 'All Loners (control)', mix: Array(8).fill('loner') },
+};
+
+const DEFAULTS = {
+  N: 8, M: 4, dt: 0.05,
+  Kint: 1.5,          // internal Kuramoto coupling
+  freqSpread: 0.35,   // spread of entities' natural frequencies (rad/s): how different the parts are
+  E0: 50, Emax: 150, Ebirth: 35,
+  metabolism: 0.8,    // energy/s: the constant threat of dissipation
+  rewardBase: 0.55,   // reward scale
+  scaleExp: 1.5,      // reward ~ (aligned count)^scaleExp : wholes do more
+  alignTol: 0.5,      // rad
+  cohTol: 0.6,        // internal coherence needed to count as aligned
+  pushGain: 1.5,      // torque per unit energy spent
+  adaptCost: 0.12,    // energy per unit external torque experienced
+  fakeUpkeep: 0.25,
+  noisePerDrive: 0.3,
+  D0: 1.0, Dmax: 4.0, rampRate: 2.0, // drive units per 100 s
+  rampMode: 'adaptive', // off | fixed | adaptive
+  shockRate: 1.0,     // shocks per minute per unit drive
+  auditRate: 0.0,     // audits per second per faker in a cluster
+  auditFine: 10,
+  sharedFate: 4,      // energy each survivor loses when one dies
+  inherit: 'imitate', // random | imitate
+  preset: 'mixed',
+  seed: 1,
+};
+
+class Sim {
+  constructor(params) {
+    this.p = Object.assign({}, DEFAULTS, params || {});
+    this.rng = mulberry32(this.p.seed >>> 0 || 1);
+    this.t = 0; this.D = this.p.D0;
+    this.entities = []; this.nextId = 1;
+    this.deaths = 0; this.births = 0;
+    this.hist = []; this.Rsamples = []; this.ac1 = 0; this.rampHeld = false;
+    this.lastSample = 0; this.clusters = []; this.flows = [];
+    this.events = [];
+    this.stratStats = {};
+    for (const k of STRAT_KEYS) this.stratStats[k] = { born: 0, died: 0, lifetime: 0, earned: 0 };
+    const mix = PRESETS[this.p.preset].mix;
+    this.allowed = [...new Set(mix)];
+    for (let i = 0; i < this.p.N; i++) this.entities.push(this.makeEntity(mix[i], this.p.E0));
+    this.computeState();
+  }
+  randn() { let u = 0, v = 0; while (u === 0) u = this.rng(); v = this.rng(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(TAU * v); }
+  makeEntity(strategy, energy) {
+    const p = this.p, th = [], om = [];
+    const base = 1 + p.freqSpread * this.randn();
+    for (let k = 0; k < p.M; k++) { th.push(this.rng() * TAU - Math.PI); om.push(base + 0.12 * this.randn()); }
+    this.stratStats[strategy].born++;
+    return { id: this.nextId++, strategy, theta: th, omega: om, E: energy, born: this.t,
+      psi: 0, r: 0, disp: 0, dispR: 0, recv: {}, flagged: 0, earned: 0, spentOut: 0, flash: 0 };
+  }
+  computeState() {
+    for (const e of this.entities) {
+      let c = 0, s = 0; for (const a of e.theta) { c += Math.cos(a); s += Math.sin(a); }
+      c /= e.theta.length; s /= e.theta.length;
+      e.psi = Math.atan2(s, c); e.r = Math.hypot(c, s);
+    }
+    // displayed phase: fakers mimic the energy-weighted majority of honest displays
+    for (const e of this.entities) {
+      if (STRATEGIES[e.strategy].fake && e.flagged <= 0) {
+        let c = 0, s = 0;
+        for (const o of this.entities) if (o !== e && !STRATEGIES[o.strategy].fake) { const w = o.E; c += w * Math.cos(o.psi); s += w * Math.sin(o.psi); }
+        e.disp = (c || s) ? Math.atan2(s, c) : e.psi; e.dispR = 1;
+      } else { e.disp = e.psi; e.dispR = e.r; }
+    }
+  }
+  findClusters() {
+    const n = this.entities.length, par = [...Array(n).keys()];
+    const f = (x) => (par[x] === x ? x : (par[x] = f(par[x])));
+    const ok = this.entities.map((e) => e.dispR >= this.p.cohTol && !(e.flagged > 0));
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++)
+      if (ok[i] && ok[j] && Math.abs(wrap(this.entities[i].disp - this.entities[j].disp)) < this.p.alignTol) par[f(i)] = f(j);
+    const groups = {};
+    for (let i = 0; i < n; i++) if (ok[i]) (groups[f(i)] = groups[f(i)] || []).push(i);
+    return Object.values(groups).filter((g) => g.length >= 2);
+  }
+  step() {
+    const p = this.p, dt = p.dt, ents = this.entities, n = ents.length;
+    // --- drive ramp
+    if (p.rampMode !== 'off' && this.D < p.Dmax) {
+      const ok = p.rampMode === 'fixed' || this.rampOK();
+      this.rampHeld = !ok;
+      if (ok) this.D = Math.min(p.Dmax, this.D + (p.rampRate / 100) * dt);
+    } else this.rampHeld = false;
+    const sigma = p.noisePerDrive * this.D;
+
+    // --- decide spending (energy/s) i -> j
+    const spend = ents.map(() => new Array(n).fill(0));
+    for (let i = 0; i < n; i++) {
+      const e = ents[i], S = STRATEGIES[e.strategy];
+      if (S.spend <= 0) continue;
+      let budget = S.spend * Math.max(0, e.E - S.reserve * p.Emax);
+      if (e.strategy === 'reciprocal' && e.r < p.cohTol) budget *= 0.2; // repair self first
+      const w = new Array(n).fill(0); let W = 0;
+      for (let j = 0; j < n; j++) {
+        if (j === i) continue;
+        const d = Math.abs(wrap(ents[j].disp - e.psi));
+        if (e.strategy === 'dominator') w[j] = d > p.alignTol * 0.5 ? 1 : 0;
+        else w[j] = (0.15 + (e.recv[ents[j].id] || 0)) * (d > 0.15 ? 1 : 0.2);
+        W += w[j];
+      }
+      if (W > 0) for (let j = 0; j < n; j++) spend[i][j] = budget * w[j] / W;
+    }
+    // --- dynamics
+    const torqueAbs = new Array(n).fill(0);
+    const newTheta = ents.map((e) => e.theta.slice());
+    for (let j = 0; j < n; j++) {
+      const e = ents[j], S = STRATEGIES[e.strategy], M = e.theta.length;
+      for (let k = 0; k < M; k++) {
+        const th = e.theta[k];
+        let internal = 0;
+        for (let m = 0; m < M; m++) internal += Math.sin(e.theta[m] - th);
+        internal *= p.Kint / M;
+        let ext = 0;
+        if (S.rho > 0) {
+          let rs = 0, cnt = 0;
+          for (let i = 0; i < n; i++) if (i !== j) { rs += Math.sin(ents[i].disp - th); cnt++; }
+          ext += S.rho * rs / Math.max(1, cnt);
+        }
+        let push = 0;
+        for (let i = 0; i < n; i++) if (spend[i][j] > 0) push += p.pushGain * spend[i][j] * Math.sin(ents[i].psi - th);
+        const stub = S.stub || 0;
+        ext += push * (1 - stub);
+        torqueAbs[j] += Math.abs(push) * stub / M; // resisting costs energy too
+        torqueAbs[j] += Math.abs(ext) / M;
+        newTheta[j][k] = wrap(th + (e.omega[k] + internal + ext) * dt + sigma * Math.sqrt(dt) * this.randn());
+      }
+    }
+    for (let j = 0; j < n; j++) ents[j].theta = newTheta[j];
+
+    // --- shocks (rupture)
+    const lam = (p.shockRate * this.D / 60) * dt;
+    if (this.rng() < lam) {
+      const e = ents[Math.floor(this.rng() * n)];
+      e.theta = e.theta.map((a) => wrap(a + (this.rng() - 0.5) * Math.PI * 1.6));
+      e.flash = 1; this.events.push({ t: this.t, type: 'shock', id: e.id });
+    }
+    this.computeState();
+
+    // --- energy accounting
+    for (let i = 0; i < n; i++) {
+      const e = ents[i], S = STRATEGIES[e.strategy];
+      let out = 0; for (let j = 0; j < n; j++) out += spend[i][j];
+      e.spentOut = out;
+      e.E -= (p.metabolism * this.D + out + p.adaptCost * torqueAbs[i] + (S.fake ? p.fakeUpkeep : 0)) * dt;
+      for (let j = 0; j < n; j++) if (spend[i][j] > 0) {
+        const rec = ents[j].recv; rec[e.id] = (rec[e.id] || 0) * 0.995 + spend[i][j] * 0.005 * 10;
+      }
+      for (const k in e.recv) e.recv[k] *= 0.999;
+      if (e.flagged > 0) e.flagged -= dt;
+    }
+    this.flows = [];
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (spend[i][j] > 0.02) this.flows.push([i, j, spend[i][j]]);
+
+    // --- rewards from aligned wholes
+    const clusters = this.findClusters();
+    this.clusters = [];
+    for (const g of clusters) {
+      let c = 0, s = 0; for (const i of g) { c += Math.cos(ents[i].disp); s += Math.sin(ents[i].disp); }
+      const mean = Math.atan2(s, c);
+      // the environment pays for TRUE alignment; the pool is shared by everyone who DISPLAYS alignment
+      const trueM = g.filter((i) => ents[i].r >= p.cohTol && Math.abs(wrap(ents[i].psi - mean)) < p.alignTol).length;
+      const pool = trueM >= 2 ? this.D * p.rewardBase * Math.pow(trueM, p.scaleExp) : 0;
+      const share = pool / g.length;
+      for (const i of g) {
+        const e = ents[i];
+        e.E += share * dt; e.earned += share * dt; this.stratStats[e.strategy].earned += share * dt;
+        if (STRATEGIES[e.strategy].fake && p.auditRate > 0 && this.rng() < p.auditRate * dt) {
+          if (Math.abs(wrap(e.psi - e.disp)) > p.alignTol || e.r < p.cohTol) {
+            e.flagged = 15; e.E -= p.auditFine; this.events.push({ t: this.t, type: 'caught', id: e.id });
+          }
+        }
+      }
+      this.clusters.push({ members: g, mean, trueM, pool });
+    }
+    for (const e of ents) if (e.E > p.Emax) e.E = p.Emax;
+
+    // --- death and replacement
+    for (let i = 0; i < n; i++) {
+      if (ents[i].E <= 0) {
+        const dead = ents[i];
+        this.deaths++; this.stratStats[dead.strategy].died++; this.stratStats[dead.strategy].lifetime += this.t - dead.born;
+        for (let j = 0; j < n; j++) if (j !== i && this.t - ents[j].born > 10) ents[j].E -= p.sharedFate; // newborns get a 10 s grace period
+        let strat;
+        if (p.inherit === 'imitate' && this.rng() < 0.85) {
+          let best = null; for (const o of ents) if (o !== dead && (!best || o.E > best.E)) best = o;
+          strat = best ? best.strategy : dead.strategy;
+        } else strat = this.allowed[Math.floor(this.rng() * this.allowed.length)];
+        if (p.inherit === 'imitate' && this.rng() < 0.05) strat = this.allowed[Math.floor(this.rng() * this.allowed.length)];
+        ents[i] = this.makeEntity(strat, p.Ebirth);
+        this.births++; this.events.push({ t: this.t, type: 'death', id: dead.id, strategy: dead.strategy });
+      }
+    }
+    if (this.events.length > 200) this.events.splice(0, this.events.length - 200);
+    this.computeState();
+    this.t += dt;
+
+    // --- sample once per second
+    if (this.t - this.lastSample >= 1) {
+      this.lastSample = this.t;
+      const R = this.globalR();
+      this.tick = (this.tick || 0) + 1;
+      if (this.tick % 2 === 0) { this.Rsamples.push(R); if (this.Rsamples.length > 30) this.Rsamples.shift(); this.ac1 = this.computeAC1(); }
+      const counts = {}; for (const k of STRAT_KEYS) counts[k] = 0;
+      for (const e of ents) counts[e.strategy]++;
+      const meanE = ents.reduce((a, e) => a + e.E, 0) / n;
+      this.hist.push({ t: this.t, R, D: this.D, held: this.rampHeld && p.rampMode === 'adaptive' && this.D < p.Dmax, meanE, deaths: this.deaths, ac1: this.ac1, counts, wholes: this.largestWhole() });
+      if (this.hist.length > 2000) this.hist.shift();
+    }
+  }
+  largestWhole() { let m = 0; for (const c of this.clusters) m = Math.max(m, c.trueM); return m; }
+  globalR() { // true alignment across every oscillator in the system
+    let c = 0, s = 0, k = 0;
+    for (const e of this.entities) for (const a of e.theta) { c += Math.cos(a); s += Math.sin(a); k++; }
+    return Math.hypot(c, s) / k;
+  }
+  computeAC1() { // lag-1 autocorrelation of linearly detrended alignment samples
+    const x = this.Rsamples, n = x.length; if (n < 15) return 0;
+    let sx = 0, sy = 0, sxx = 0, sxy = 0;
+    for (let i = 0; i < n; i++) { sx += i; sy += x[i]; sxx += i * i; sxy += i * x[i]; }
+    const b = (n * sxy - sx * sy) / (n * sxx - sx * sx), a = (sy - b * sx) / n;
+    const r = x.map((v, i) => v - (a + b * i));
+    let num = 0, den = 0;
+    for (let i = 0; i < n; i++) { den += r[i] * r[i]; if (i > 0) num += r[i] * r[i - 1]; }
+    return den > 1e-9 ? num / den : 0;
+  }
+  rampOK() {
+    // ramp only while the system recovers quickly (no critical slowing) and holds a reserve
+    if (this.Rsamples.length < 15) return false;
+    const recent = this.Rsamples.slice(-5).reduce((a, b) => a + b, 0) / 5;
+    const meanE = this.entities.reduce((a, e) => a + e.E, 0) / this.entities.length;
+    return this.ac1 < 0.7 && recent > 0.6 && meanE > 0.3 * this.p.Emax;
+  }
+  run(seconds) { const steps = Math.round(seconds / this.p.dt); for (let i = 0; i < steps; i++) this.step(); }
+  summary() {
+    const h = this.hist, tail = h.slice(Math.floor(h.length / 2));
+    const avg = (f) => tail.reduce((a, x) => a + f(x), 0) / Math.max(1, tail.length);
+    const counts = {}; for (const k of STRAT_KEYS) counts[k] = 0; for (const e of this.entities) counts[e.strategy]++;
+    return { R: avg((x) => x.R), whole: avg((x) => x.wholes), deathsPerMin: this.deaths / (this.t / 60), D: this.D, meanE: avg((x) => x.meanE), counts };
+  }
+}
+
+
+</script>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const css = () => getComputedStyle(document.documentElement);
+  let C = {};
+  function readColors() {
+    const s = css(), g = (k) => s.getPropertyValue(k).trim();
+    C = { bg: g('--bg'), panel: g('--panel'), ink: g('--ink'), ink2: g('--ink-2'), rule: g('--rule'), accent: g('--accent'), system: g('--system'),
+      crit: g('--crit'), warn: g('--warn'), good: g('--good'),
+      s: { reciprocal: g('--s-reciprocal'), dominator: g('--s-dominator'), follower: g('--s-follower'), faker: g('--s-faker'), loner: g('--s-loner') } };
+  }
+  readColors();
+  try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', readColors); } catch (e) {}
+  new MutationObserver(readColors).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+  const ORDER = ['reciprocal', 'dominator', 'follower', 'faker', 'loner'];
+  const params = Object.assign({}, DEFAULTS);
+  let sim, running = true, speed = 3, acc = 0, last = performance.now();
+  let markers = []; // visual flashes
+
+  // ---- controls
+  const sliders = { Kint: v => v.toFixed(1), freqSpread: v => v.toFixed(2), scaleExp: v => v.toFixed(2), metabolism: v => v.toFixed(2) + '/s',
+    rampRate: v => v.toFixed(1), Dmax: v => v.toFixed(2), shockRate: v => v.toFixed(2) + '/min', auditRate: v => v.toFixed(2) + '/s', sharedFate: v => v.toFixed(1) };
+  for (const k in sliders) {
+    const el = $(k); el.value = params[k]; $('o-' + k).textContent = sliders[k](+el.value);
+    el.addEventListener('input', () => { params[k] = +el.value; $('o-' + k).textContent = sliders[k](+el.value); if (sim) sim.p[k] = params[k]; });
+  }
+  const pre = $('preset');
+  for (const k in PRESETS) { const o = document.createElement('option'); o.value = k; o.textContent = PRESETS[k].name; pre.appendChild(o); }
+  pre.value = params.preset;
+  pre.addEventListener('change', () => { params.preset = pre.value; reset(); });
+  $('seed').addEventListener('change', () => { params.seed = Math.max(1, +$('seed').value || 1); reset(); });
+  function seg(id, key) {
+    const box = $(id);
+    box.querySelectorAll('button').forEach(b => {
+      b.setAttribute('aria-pressed', String(b.dataset.v === params[key]));
+      b.addEventListener('click', () => {
+        params[key] = b.dataset.v; if (sim) sim.p[key] = b.dataset.v;
+        box.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+      });
+    });
+  }
+  seg('seg-inherit', 'inherit'); seg('seg-ramp', 'rampMode');
+  $('speed').addEventListener('change', () => speed = +$('speed').value);
+  $('b-run').addEventListener('click', () => { running = !running; $('b-run').textContent = running ? 'Pause' : 'Run'; });
+  $('b-reset').addEventListener('click', reset);
+  $('b-shock').addEventListener('click', () => {
+    const e = sim.entities[Math.floor(Math.random() * sim.entities.length)];
+    e.theta = e.theta.map(a => a + (Math.random() - 0.5) * Math.PI * 1.6); e.flash = 1; sim.computeState();
+  });
+
+  // legend
+  function buildLegend() {
+    $('legend').innerHTML = ORDER.map(k => `<div class="lg"><i class="sw" style="background:var(--s-${k})"></i><div><b>${STRATEGIES[k].name}</b><span class="d">${STRATEGIES[k].blurb}</span></div><span class="c" id="cnt-${k}">0</span></div>`).join('');
+    $('pop-legend').innerHTML = ORDER.map(k => `<span><i style="background:var(--s-${k})"></i>${STRATEGIES[k].name}</span>`).join('');
+  }
+  buildLegend();
+
+  function reset() { sim = new Sim(params); markers = []; acc = 0; }
+  reset();
+
+  // ---- world drawing
+  const W = $('world'), wx = W.getContext('2d');
+  let layout = [];
+  function sizeCanvas(cv, h) {
+    const dpr = Math.min(2, window.devicePixelRatio || 1), r = cv.getBoundingClientRect();
+    const w = Math.max(10, Math.round(r.width * dpr)), hh = Math.max(10, Math.round((h || r.height) * dpr));
+    if (cv.width !== w || cv.height !== hh) { cv.width = w; cv.height = hh; }
+    return dpr;
+  }
+  function drawWorld() {
+    const dpr = sizeCanvas(W); const w = W.width, h = W.height, cx = w / 2, cy = h / 2;
+    const R0 = Math.min(w, h) * 0.47, ringR = R0 * 0.64, er = R0 * 0.2;
+    wx.clearRect(0, 0, w, h);
+    // the system
+    wx.beginPath(); wx.arc(cx, cy, R0, 0, TAU); wx.fillStyle = C.system; wx.fill();
+    wx.lineWidth = 2 * dpr; wx.strokeStyle = C.rule; wx.stroke();
+    const ents = sim.entities, n = ents.length;
+    layout = ents.map((e, i) => { const a = -Math.PI / 2 + i * TAU / n; return { x: cx + ringR * Math.cos(a), y: cy + ringR * Math.sin(a) }; });
+    // wholes: soft bands linking members
+    for (const c of sim.clusters) {
+      if (c.trueM < 2 && c.members.length < 2) continue;
+      wx.save(); wx.globalAlpha = c.trueM >= 2 ? 0.22 : 0.1; wx.strokeStyle = C.accent; wx.lineWidth = er * 0.9; wx.lineCap = 'round'; wx.lineJoin = 'round';
+      const m = c.members.slice().sort((a, b) => a - b);
+      wx.beginPath(); m.forEach((i, k) => k ? wx.lineTo(layout[i].x, layout[i].y) : wx.moveTo(layout[i].x, layout[i].y));
+      if (m.length > 2) wx.closePath(); if (m.length === 1) wx.lineTo(layout[m[0]].x + 0.1, layout[m[0]].y);
+      wx.stroke(); wx.restore();
+    }
+    // energy flows (spending)
+    for (const [i, j, u] of sim.flows) {
+      const a = layout[i], b = layout[j], dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L;
+      const off = 0.12 * L; // curve so two-way flows separate
+      const sx = a.x + ux * er * 1.05, sy = a.y + uy * er * 1.05, tx = b.x - ux * er * 1.15, ty = b.y - uy * er * 1.15;
+      const mx = (sx + tx) / 2 - uy * off, my = (sy + ty) / 2 + ux * off;
+      wx.save(); wx.strokeStyle = C.s[ents[i].strategy]; wx.globalAlpha = 0.75; wx.lineWidth = Math.min(8, 1 + u * 2.2) * dpr;
+      wx.beginPath(); wx.moveTo(sx, sy); wx.quadraticCurveTo(mx, my, tx, ty); wx.stroke();
+      const ang = Math.atan2(ty - my, tx - mx), hl = 9 * dpr;
+      wx.fillStyle = C.s[ents[i].strategy]; wx.beginPath(); wx.moveTo(tx, ty);
+      wx.lineTo(tx - hl * Math.cos(ang - 0.45), ty - hl * Math.sin(ang - 0.45)); wx.lineTo(tx - hl * Math.cos(ang + 0.45), ty - hl * Math.sin(ang + 0.45)); wx.fill();
+      wx.restore();
+    }
+    // system hand: mean phase of all 32 oscillators, length = alignment
+    let c = 0, s = 0, k = 0; for (const e of ents) for (const a of e.theta) { c += Math.cos(a); s += Math.sin(a); k++; }
+    c /= k; s /= k; const Rg = Math.hypot(c, s);
+    wx.save(); wx.strokeStyle = C.ink2; wx.globalAlpha = 0.25; wx.lineWidth = 1 * dpr; wx.setLineDash([4 * dpr, 5 * dpr]);
+    wx.beginPath(); wx.arc(cx, cy, R0 * 0.3, 0, TAU); wx.stroke(); wx.restore();
+    wx.strokeStyle = C.ink; wx.lineWidth = 4 * dpr; wx.lineCap = 'round';
+    wx.beginPath(); wx.moveTo(cx, cy); wx.lineTo(cx + R0 * 0.3 * c, cy + R0 * 0.3 * s); wx.stroke();
+    wx.fillStyle = C.ink; wx.beginPath(); wx.arc(cx, cy, 4 * dpr, 0, TAU); wx.fill();
+    wx.fillStyle = C.ink2; wx.font = `${12 * dpr}px ${css().getPropertyValue('--font-body')}`; wx.textAlign = 'center';
+    wx.fillText('system alignment ' + Rg.toFixed(2), cx, cy + R0 * 0.3 + 18 * dpr);
+    // entities
+    ents.forEach((e, i) => drawEntity(e, layout[i].x, layout[i].y, er, dpr));
+  }
+  function drawEntity(e, x, y, r, dpr) {
+    const col = C.s[e.strategy], S = STRATEGIES[e.strategy];
+    // body
+    wx.beginPath(); wx.arc(x, y, r, 0, TAU); wx.fillStyle = C.panel; wx.fill();
+    // energy ring
+    const frac = Math.max(0, Math.min(1, e.E / sim.p.Emax));
+    wx.lineWidth = 5 * dpr; wx.strokeStyle = C.rule; wx.beginPath(); wx.arc(x, y, r + 6 * dpr, 0, TAU); wx.stroke();
+    wx.strokeStyle = frac < 0.15 ? C.crit : col; wx.beginPath(); wx.arc(x, y, r + 6 * dpr, -Math.PI / 2, -Math.PI / 2 + frac * TAU); wx.stroke();
+    // outline
+    wx.lineWidth = 2.5 * dpr; wx.strokeStyle = col; if (e.flagged > 0) wx.setLineDash([6 * dpr, 4 * dpr]);
+    wx.beginPath(); wx.arc(x, y, r, 0, TAU); wx.stroke(); wx.setLineDash([]);
+    // quadrant dividers
+    wx.strokeStyle = C.rule; wx.lineWidth = 1 * dpr; wx.beginPath(); wx.moveTo(x - r, y); wx.lineTo(x + r, y); wx.moveTo(x, y - r); wx.lineTo(x, y + r); wx.stroke();
+    // clock hands
+    const q = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
+    for (let k = 0; k < 4; k++) {
+      const qx = x + q[k][0] * r * 0.38, qy = y + q[k][1] * r * 0.38, L = r * 0.27, a = e.theta[k];
+      wx.fillStyle = C.ink2; wx.beginPath(); wx.arc(qx, qy, 2 * dpr, 0, TAU); wx.fill();
+      wx.strokeStyle = C.ink; wx.lineWidth = 2.2 * dpr; wx.lineCap = 'round';
+      wx.beginPath(); wx.moveTo(qx, qy); wx.lineTo(qx + L * Math.cos(a), qy + L * Math.sin(a)); wx.stroke();
+    }
+    // rim markers: true mean phase (filled), displayed phase (ring) if different
+    const tick = (ang, filled) => {
+      const tx = x + (r + 15 * dpr) * Math.cos(ang), ty = y + (r + 15 * dpr) * Math.sin(ang);
+      wx.beginPath(); wx.arc(tx, ty, 4.5 * dpr, 0, TAU);
+      if (filled) { wx.fillStyle = C.ink; wx.fill(); } else { wx.lineWidth = 2 * dpr; wx.strokeStyle = col; wx.stroke(); }
+    };
+    tick(e.psi, true); if (S.fake) tick(e.disp, false);
+    // shock flash
+    if (e.flash > 0) { wx.save(); wx.globalAlpha = e.flash; wx.strokeStyle = C.crit; wx.lineWidth = 4 * dpr; wx.beginPath(); wx.arc(x, y, r + 14 * dpr, 0, TAU); wx.stroke(); wx.restore(); e.flash = Math.max(0, e.flash - 0.03); }
+    // label
+    const age = sim.t - e.born;
+    wx.fillStyle = C.ink2; wx.font = `${11 * dpr}px ${css().getPropertyValue('--font-body')}`; wx.textAlign = 'center';
+    wx.fillText(e.flagged > 0 ? 'caught' : age < 4 ? 'new' : '', x, y + r + 30 * dpr);
+  }
+
+  // hover on entities
+  const tip = $('tip');
+  W.addEventListener('mousemove', (ev) => {
+    const rect = W.getBoundingClientRect(), dpr = W.width / rect.width;
+    const mx = (ev.clientX - rect.left) * dpr, my = (ev.clientY - rect.top) * dpr;
+    const R0 = Math.min(W.width, W.height) * 0.47, er = R0 * 0.2;
+    const i = layout.findIndex(p => Math.hypot(p.x - mx, p.y - my) < er * 1.2);
+    if (i < 0) { tip.style.display = 'none'; return; }
+    const e = sim.entities[i], S = STRATEGIES[e.strategy];
+    const mOm = e.omega.reduce((a, b) => a + b, 0) / e.omega.length;
+    tip.innerHTML = `<b>${S.name}</b> #${e.id}<br>Energy <span class="m">${e.E.toFixed(1)}</span> of ${sim.p.Emax}<br>Internal coherence <span class="m">${e.r.toFixed(2)}</span><br>Natural frequency <span class="m">${mOm.toFixed(2)}</span> rad/s<br>Spending <span class="m">${e.spentOut.toFixed(2)}</span>/s<br>Age <span class="m">${(sim.t - e.born).toFixed(0)}</span> s · earned <span class="m">${e.earned.toFixed(0)}</span>${e.flagged > 0 ? '<br><b>Caught by audit</b>' : ''}`;
+    placeTip(ev);
+  });
+  W.addEventListener('mouseleave', () => tip.style.display = 'none');
+  function placeTip(ev) {
+    tip.style.display = 'block';
+    const tw = tip.offsetWidth, th = tip.offsetHeight;
+    let x = ev.clientX + 14, y = ev.clientY + 14;
+    if (x + tw > innerWidth - 8) x = ev.clientX - tw - 14; if (y + th > innerHeight - 8) y = ev.clientY - th - 14;
+    tip.style.left = x + 'px'; tip.style.top = y + 'px';
+  }
+
+  // ---- charts
+  const charts = {
+    R: { el: $('c-R'), min: 0, max: 1, series: [{ f: h => h.R, col: () => C.accent, name: 'Alignment' }] },
+    D: { el: $('c-D'), min: 0, max: () => Math.max(sim.p.Dmax, 1) + 0.5, series: [{ f: h => h.D, col: () => C.accent, name: 'Drive' }], shade: true },
+    P: { el: $('c-P'), min: 0, max: 8, series: ORDER.map(k => ({ f: h => h.counts[k], col: () => C.s[k], name: STRATEGIES[k].name })), step: true },
+    A: { el: $('c-A'), min: -0.5, max: 1, series: [{ f: h => h.ac1, col: () => C.accent, name: 'Recovery signal' }], ref: 0.7 },
+  };
+  let hoverT = null;
+  function drawChart(ch) {
+    const cv = ch.el, dpr = sizeCanvas(cv, 150), ctx = cv.getContext('2d'), w = cv.width, h = cv.height;
+    ctx.clearRect(0, 0, w, h);
+    const padL = 34 * dpr, padR = 8 * dpr, padT = 8 * dpr, padB = 20 * dpr;
+    const H = sim.hist.slice(-300); ch.H = H; ch.box = { padL, padR, padT, padB, w, h, dpr };
+    const max = typeof ch.max === 'function' ? ch.max() : ch.max, min = ch.min;
+    const X = (i) => padL + (H.length > 1 ? i / (H.length - 1) : 0) * (w - padL - padR);
+    const Y = (v) => padT + (1 - (v - min) / (max - min)) * (h - padT - padB);
+    ctx.font = `${10.5 * dpr}px ${css().getPropertyValue('--font-mono')}`; ctx.fillStyle = C.ink2; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    const ticks = ch === charts.P ? [0, 4, 8] : ch === charts.A ? [-0.5, 0, 0.5, 1] : ch === charts.D ? [0, Math.round(max / 2), Math.floor(max)] : [0, 0.5, 1];
+    ctx.strokeStyle = C.rule; ctx.lineWidth = 1 * dpr;
+    for (const t of ticks) { const y = Math.round(Y(t)) + 0.5; ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke(); ctx.fillText(String(t), padL - 5 * dpr, y); }
+    if (H.length) { ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillText(Math.round(H[0].t) + ' s', padL, h - 4 * dpr); ctx.textAlign = 'right'; ctx.fillText(Math.round(H[H.length - 1].t) + ' s', w - padR, h - 4 * dpr); }
+    if (ch.shade && H.length > 1) {
+      ctx.fillStyle = C.warn; ctx.globalAlpha = 0.14;
+      let i = 0;
+      while (i < H.length) { if (!H[i].held) { i++; continue; } let j = i; while (j + 1 < H.length && H[j + 1].held) j++;
+        const x0 = Math.round(X(Math.max(0, i - 0.5))), x1 = Math.round(X(Math.min(H.length - 1, j + 0.5)));
+        ctx.fillRect(x0, padT, Math.max(1, x1 - x0), h - padT - padB); i = j + 1; }
+      ctx.globalAlpha = 1;
+    }
+    if (ch.ref != null) { ctx.save(); ctx.setLineDash([4 * dpr, 4 * dpr]); ctx.strokeStyle = C.warn; ctx.beginPath(); ctx.moveTo(padL, Y(ch.ref)); ctx.lineTo(w - padR, Y(ch.ref)); ctx.stroke(); ctx.restore();
+      ctx.fillStyle = C.ink2; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom'; ctx.fillText('ramp stops above', padL + 4 * dpr, Y(ch.ref) - 2 * dpr); }
+    ch.series.forEach((sr, si) => {
+      if (H.length < 2) return;
+      ctx.strokeStyle = sr.col(); ctx.lineWidth = 2 * dpr; ctx.lineJoin = 'round'; ctx.beginPath();
+      const jitter = ch.step ? (si - 2) * 0.06 : 0;
+      H.forEach((p, i) => { const y = Y(sr.f(p) + jitter); if (!i) ctx.moveTo(X(i), y); else if (ch.step) { ctx.lineTo(X(i), Y(sr.f(H[i - 1]) + jitter)); ctx.lineTo(X(i), y); } else ctx.lineTo(X(i), y); });
+      ctx.stroke();
+      if (!ch.step) { const lp = H[H.length - 1]; ctx.fillStyle = sr.col(); ctx.beginPath(); ctx.arc(X(H.length - 1), Y(sr.f(lp)), 3.5 * dpr, 0, TAU); ctx.fill(); }
+    });
+    if (hoverT != null && H.length > 1) {
+      let bi = 0, bd = 1e9; H.forEach((p, i) => { const d = Math.abs(p.t - hoverT); if (d < bd) { bd = d; bi = i; } });
+      ctx.strokeStyle = C.ink2; ctx.lineWidth = 1 * dpr; ctx.beginPath(); ctx.moveTo(X(bi), padT); ctx.lineTo(X(bi), h - padB); ctx.stroke();
+    }
+  }
+  function chartHover(ch) {
+    ch.el.addEventListener('mousemove', (ev) => {
+      if (!ch.H || ch.H.length < 2) return;
+      const rect = ch.el.getBoundingClientRect(), b = ch.box, mx = (ev.clientX - rect.left) * (ch.el.width / rect.width);
+      const f = Math.max(0, Math.min(1, (mx - b.padL) / (b.w - b.padL - b.padR)));
+      const p = ch.H[Math.round(f * (ch.H.length - 1))]; hoverT = p.t;
+      tip.innerHTML = `<b>t = ${p.t.toFixed(0)} s</b><br>Alignment <span class="m">${p.R.toFixed(2)}</span><br>Drive <span class="m">${p.D.toFixed(2)}</span>${p.held ? ' (holding)' : ''}<br>Recovery signal <span class="m">${p.ac1.toFixed(2)}</span><br>Largest whole <span class="m">${p.wholes}</span><br>` +
+        ORDER.filter(k => p.counts[k]).map(k => `<i class="sw" style="display:inline-block;width:8px;height:8px;margin:0 4px 0 0;background:var(--s-${k})"></i>${STRATEGIES[k].name} <span class="m">${p.counts[k]}</span>`).join('<br>');
+      placeTip(ev);
+    });
+    ch.el.addEventListener('mouseleave', () => { hoverT = null; tip.style.display = 'none'; });
+  }
+  Object.values(charts).forEach(chartHover);
+
+  // ---- readouts
+  function readouts() {
+    const h = sim.hist[sim.hist.length - 1];
+    $('r-t').textContent = sim.t.toFixed(0) + ' s';
+    $('r-D').textContent = sim.D.toFixed(2);
+    const rp = $('r-ramp');
+    if (sim.p.rampMode === 'off') { rp.textContent = 'ramp off'; rp.className = 'pill neutral'; }
+    else if (sim.D >= sim.p.Dmax) { rp.textContent = 'at max'; rp.className = 'pill good'; }
+    else if (sim.rampHeld) { rp.textContent = 'holding'; rp.className = 'pill warn'; }
+    else { rp.textContent = 'ramping'; rp.className = 'pill good'; }
+    $('r-R').textContent = sim.globalR().toFixed(2);
+    $('r-W').textContent = sim.largestWhole() + ' of 8';
+    $('r-ac').textContent = sim.ac1.toFixed(2);
+    const ap = $('r-acp');
+    if (sim.Rsamples.length < 15) { ap.textContent = 'warming up'; ap.className = 'pill neutral'; }
+    else if (sim.ac1 > 0.7) { ap.textContent = 'slowing'; ap.className = 'pill crit'; }
+    else if (sim.ac1 > 0.5) { ap.textContent = 'watch'; ap.className = 'pill warn'; }
+    else { ap.textContent = 'quick'; ap.className = 'pill good'; }
+    $('r-dead').textContent = sim.deaths;
+    const cnt = {}; ORDER.forEach(k => cnt[k] = 0); sim.entities.forEach(e => cnt[e.strategy]++);
+    ORDER.forEach(k => $('cnt-' + k).textContent = cnt[k]);
+  }
+
+  // ---- loop
+  function frame(now) {
+    const dtReal = Math.min(0.1, (now - last) / 1000); last = now;
+    if (running) {
+      acc += dtReal * speed;
+      let steps = 0; while (acc >= sim.p.dt && steps < 2000) { sim.step(); acc -= sim.p.dt; steps++; }
+    }
+    drawWorld(); Object.values(charts).forEach(drawChart); readouts();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  // ---- tournament
+  $('b-tour').addEventListener('click', () => {
+    const btn = $('b-tour'), prog = $('tour-prog'), status = $('tour-status');
+    btn.disabled = true; prog.hidden = false; prog.value = 0;
+    const keys = Object.keys(PRESETS), seeds = [1, 2, 3], T = 300;
+    const jobs = []; keys.forEach(k => seeds.forEach(sd => jobs.push({ k, sd })));
+    const results = {}; let ji = 0, cur = null, done = 0;
+    const totalSteps = jobs.length * T / params.dt;
+    function chunk() {
+      const t0 = performance.now();
+      while (performance.now() - t0 < 30) {
+        if (!cur) { if (ji >= jobs.length) return finish(); const j = jobs[ji++]; cur = { j, s: new Sim(Object.assign({}, params, { preset: j.k, seed: j.sd })) }; }
+        for (let i = 0; i < 200; i++) cur.s.step(); done += 200;
+        if (cur.s.t >= T) { (results[cur.j.k] = results[cur.j.k] || []).push(cur.s.summary()); cur = null; }
+      }
+      prog.value = done / totalSteps; status.textContent = `Running ${Math.round(100 * done / totalSteps)}%`;
+      setTimeout(chunk, 0);
+    }
+    function finish() {
+      btn.disabled = false; prog.hidden = true; status.textContent = `Ramp ${params.rampMode}, speed ${params.rampRate}, max drive ${params.Dmax}, audit ${params.auditRate}/s, shared fate ${params.sharedFate}.`;
+      const rows = keys.map(k => {
+        const r = results[k], a = (f) => r.reduce((x, y) => x + f(y), 0) / r.length;
+        const c = {}; ORDER.forEach(s => c[s] = 0); r.forEach(x => ORDER.forEach(s => c[s] += x.counts[s]));
+        return { k, R: a(x => x.R), whole: a(x => x.whole), dpm: a(x => x.deathsPerMin), D: a(x => x.D), c };
+      });
+      const best = rows.reduce((a, b) => b.R > a.R ? b : a);
+      const tb = document.querySelector('#tour-table tbody');
+      tb.innerHTML = rows.map(r => `<tr class="${r === best ? 'best' : ''}"><td>${PRESETS[r.k].name}</td><td class="n">${r.R.toFixed(2)}</td><td><div class="bar"><i style="width:${(r.R * 100).toFixed(0)}%"></i></div></td><td class="n">${r.whole.toFixed(1)}</td><td class="n">${r.dpm.toFixed(1)}</td><td class="n">${r.D.toFixed(2)}</td><td>` +
+        ORDER.filter(s => r.c[s]).map(s => `<span class="mix" title="${STRATEGIES[s].name}">${('<i style="background:var(--s-' + s + ')"></i>').repeat(Math.round(r.c[s] / 3))}</span>`).join(' ') + `<span class="hint" style="margin-left:6px">${ORDER.filter(s => r.c[s]).map(s => STRATEGIES[s].name + ' ' + (r.c[s] / 3).toFixed(1)).join(', ')}</span></td></tr>`).join('');
+      $('tour-table').hidden = false;
+    }
+    chunk();
+  });
+})();
+</script>
+</body>
+</html>
