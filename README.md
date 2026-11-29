@@ -7,3 +7,5 @@
 [Immunity](https://iscrc.github.io/xprize/immunity.html)
 
 [Alignment](https://iscrc.github.io/xprize/Alignment.html)
+
+[Sea Ice](https://iscrc.github.io/xprize/seaice.html)
