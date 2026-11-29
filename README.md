@@ -1,6 +1,8 @@
 # vibe code experiments
 
-[Causal Froth](causal-froth.html)
-[Grid](grid.html)
-[Immunity](immunity.html)
+[Causal Froth](https://iscrc.github.io/xprize/causal-froth.html)
+
+[Grid](https://iscrc.github.io/xprize/grid.html)
+
+[Immunity](https://iscrc.github.io/xprize/immunity.html)
 
