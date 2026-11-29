@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rage as social immunity</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clinical lab notebook, calm and exact; the drama comes from the run itself
+   IDEA: a culture dish under a microscope, a society grown as living tissue
+   PICTURE: the live grid as the dish, large, lit dark in both themes
+   COLOUR and TYPE: teal bonds, red rage, violet threat, gold mistaken self on a near-black dish; Instrument Sans
+   LAYOUT: dish left with transport, diagnosis and chart right; dials in grouped bands below */
+:root{color-scheme:light dark;
+--bg:light-dark(#fbfbf9,#111214);--ink:light-dark(#17181a,#ecece8);--mute:light-dark(#5d6066,#9fa2a8);
+--line:light-dark(#e3e3de,#2a2c30);--card:light-dark(#ffffff,#18191c);--dish:#141618;
+--bond:#1f9a7a;--rage:#e5484d;--foe:#9b6cf0;--err:#b8941f;--dmg:light-dark(#9a9ca0,#6d7076);--reg:#dff7ef}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3.5vw,48px) max(4vw,16px);max-width:1320px;margin:0 auto}
+h1{font-size:clamp(30px,4.2vw,46px);line-height:1.05;margin:0 0 10px;font-weight:600;text-wrap:balance;letter-spacing:-.01em}
+h2{font-size:21px;margin:0 0 12px;font-weight:600}
+.lede{max-width:68ch;color:var(--mute);margin:0}
+.top{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(18px,3vw,40px);align-items:start;padding-top:0}
+@media(max-width:880px){.top{grid-template-columns:minmax(0,1fr)}}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select{font:inherit;font-size:15px;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--mute)}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--foe);outline-offset:2px}
+button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.primary{background:var(--rage);color:#fff;border-color:var(--rage);font-weight:600;min-width:96px}
+.presets button{font-size:14px;min-height:38px;padding:0 12px}
+.lab{font-size:13px;color:var(--mute);margin:14px 0 6px}
+.dish{position:relative;aspect-ratio:1;width:100%;background:var(--dish);border-radius:18px;overflow:hidden;box-shadow:0 1px 0 rgba(255,255,255,.06) inset,0 14px 40px rgba(0,0,0,.18);touch-action:none;margin-top:12px}
+.dish canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;cursor:crosshair}
+.tick{position:absolute;left:12px;bottom:10px;font-size:13px;color:#c9cbd0;background:rgba(0,0,0,.45);padding:2px 8px;border-radius:6px;pointer-events:none}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin-top:10px}
+.sw{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:6px;position:relative}
+.sw.reg::after{content:"";position:absolute;inset:4px;background:var(--reg);border-radius:2px}
+.sw.err::after{content:"";position:absolute;inset:4px;background:var(--dish);border-radius:1px}
+.dx{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px}
+.dx .state{font-size:30px;line-height:1.1;font-weight:600;margin:2px 0 6px}
+.dx .why{color:var(--mute);margin:0}
+.bars{display:grid;gap:7px;margin-top:16px}
+.bar{display:grid;grid-template-columns:9.5em minmax(0,1fr) 3.6em;gap:10px;align-items:center;font-size:14px}
+.bar .t{height:10px;border-radius:5px;background:var(--line);overflow:hidden}.bar .t i{display:block;height:100%;border-radius:5px}
+.bar b{font-weight:500;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.fig{position:relative;min-height:250px;margin-top:8px}.fig>canvas{position:absolute;inset:0;width:100%;height:100%}
+.tip{position:absolute;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.45;box-shadow:0 6px 20px rgba(0,0,0,.15);display:none;white-space:nowrap;z-index:2}
+.groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:18px}
+fieldset{border:1px solid var(--line);border-radius:16px;padding:14px 18px 8px;margin:0;background:var(--card)}
+legend{font-weight:600;padding:0 6px;font-size:16px}
+.gdesc{font-size:13px;color:var(--mute);margin:0 0 6px}
+.ctl{padding:8px 0}
+.ctl label{display:flex;justify-content:space-between;gap:10px;font-size:15px;font-weight:500}
+.ctl output{font-variant-numeric:tabular-nums;color:var(--mute);font-weight:400}
+.ctl small{display:block;font-size:13px;color:var(--mute);line-height:1.35}
+input[type=range]{width:100%;height:30px;accent-color:var(--rage);margin:2px 0 0}
+.map{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:4px 32px;margin:0;padding:0;list-style:none}
+.map li{padding:10px 0;border-bottom:1px solid var(--line)}.map b{font-weight:600}
+.note{font-size:13px;color:var(--mute);margin-top:14px}
+@media(max-width:600px){.bar{grid-template-columns:7.5em minmax(0,1fr) 3.4em}.dx .state{font-size:25px}}
+</style>
+</head>
+<body>
+<header class="band">
+  <h1>Rage as a social immune system</h1>
+  <p class="lede">A society of bonded agents, kept in order by rage that fights off foreign agents, and sometimes mistakes its own members for foreign ones. Tune the dials and watch whether the bonds hold, the threat overruns them, or the defense tears the society apart. Click or drag on the dish to intervene.</p>
+</header>
+
+<main class="band top">
+  <section aria-label="Simulation">
+    <div class="row presets" id="presets" role="group" aria-label="Scenarios"></div>
+    <div class="dish" id="dish"><canvas id="grid" aria-label="Simulation grid"></canvas><span class="tick" id="tick">tick 0</span></div>
+    <div class="legend">
+      <span><i class="sw" style="background:var(--bond)"></i>Binding</span>
+      <span><i class="sw reg" style="background:var(--bond)"></i>Regulator (tolerance)</span>
+      <span><i class="sw" style="background:var(--rage)"></i>Raging</span>
+      <span><i class="sw" style="background:var(--foe)"></i>Foreign, real</span>
+      <span><i class="sw err" style="background:var(--err)"></i>Foreign, in error (own member)</span>
+      <span><i class="sw" style="background:#2a2d31;outline:1px solid #555"></i>Damaged</span>
+    </div>
+    <div class="row" style="margin-top:14px">
+      <button class="primary" id="play">Pause</button>
+      <button id="stepb">Step</button>
+      <button id="reset">Reset</button>
+      <button id="outbreak">Inject outbreak</button>
+      <button id="fbq" aria-pressed="false">Feedback: off</button>
+      <label class="row" style="gap:6px;font-size:14px">Size <select id="size"><option value="70">70 × 70</option><option value="100" selected>100 × 100</option><option value="140">140 × 140</option></select></label>
+    </div>
+    <div class="ctl" style="max-width:420px"><label for="speed">Speed <output id="speedo"></output></label><input type="range" id="speed" min="5" max="240" step="5" value="40"></div>
+    <div class="lab">Brush, for clicking or dragging on the dish</div>
+    <div class="row" id="tools" role="group" aria-label="Brush">
+      <button data-t="4" class="on">Threat</button><button data-t="2">Regulator</button><button data-t="1">Calm to bond</button><button data-t="0">Damage</button>
+    </div>
+  </section>
+
+  <section aria-label="Diagnosis">
+    <div class="dx" aria-live="polite">
+      <div style="font-size:13px;color:var(--mute)">Diagnosis, based on the last 150 ticks</div>
+      <div class="state" id="dxs">Calm</div>
+      <p class="why" id="dxw"></p>
+      <div class="bars" id="pop"></div>
+      <p id="clim" style="font-size:14px;color:var(--mute);margin:14px 0 0"></p>
+    </div>
+    <div class="dx" style="margin-top:14px">
+      <h2 style="font-size:17px;margin:0">Who did the damage (whole run)</h2>
+      <div class="bars" id="ledger"></div>
+    </div>
+    <div class="dx" style="margin-top:14px">
+      <h2 style="font-size:17px;margin:0">Population over the last 600 ticks</h2>
+      <div class="fig" id="fig"><canvas id="chart" aria-label="Population chart"></canvas><div class="tip" id="tip"></div></div>
+    </div>
+  </section>
+</main>
+
+<section class="band" aria-label="Dials">
+  <h2>Dials</h2>
+  <div class="groups" id="controls"></div>
+</section>
+
+<section class="band">
+  <h2>What each mechanism stands for</h2>
+  <ul class="map">
+    <li><b>Sensitivity and attack</b>: the cornered animal's commitment. A bonded agent next to something foreign turns to rage, and rage destroys what it targets, at a cost to the agent's own surroundings.</li>
+    <li><b>Contagion</b>: collective outrage. Rage spreads to bonded neighbors, but only where something foreign (or seemingly foreign) is present.</li>
+    <li><b>Mimicry</b>: members who resemble a real threat get misread as foreign, like scapegoating during a crisis.</li>
+    <li><b>Epitope spreading</b>: each misidentified member makes their neighbors look suspect too. This is the purity spiral, the revolution devouring its children.</li>
+    <li><b>Collateral</b>: cytokine storm. Dense rage harms bonded tissue whatever the target.</li>
+    <li><b>Cooling and rumination</b>: rage settles once threats are gone, unless surrounding rage keeps it going. Slow cooling plus rumination gives chronic inflammation.</li>
+    <li><b>Hypervigilance</b>: rage with nothing real to fight finds targets anyway. Turn invasion down to zero to test the hygiene hypothesis.</li>
+    <li><b>Regulators and tolerance</b>: due process, amnesty, forgiveness. They damp contagion, check whether the foreign is really foreign, and restore misidentified members. They can be misidentified themselves.</li>
+    <li><b>Cohesion</b>: the affiliative systems (care, play, trust). Bonds resist infection and panic but also slow the defensive response.</li>
+    <li><b>Feedback</b>: rage wears down its own brakes. Crises suspend due process and target the judges, and outrage lowers the threshold for the next round. Calm rebuilds them, slowly. This is what makes sudden tipping points and hysteresis possible.</li>
+    <li><b>Regeneration</b>: damaged ground is rebuilt only from bonded neighbors. Order has to be continuously re-made, like a far-from-equilibrium structure.</li>
+  </ul>
+  <p class="note">A toy model. The rules show the ideas from the conversation; they aren't fitted to any data. Each tick, every cell looks at its eight neighbors (the grid wraps at the edges) and updates at the same moment as the others.</p>
+</section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const EMPTY=0,BOND=1,REG=2,RAGE=3,FOE=4,ERR=5;
+const PARAMS=[
+ {g:'Threat',id:'invasion',l:'Invasion rate',min:0,max:3,s:.05,d:'Real foreign agents arriving per 1,000 cells each tick'},
+ {g:'Threat',id:'infect',l:'Infectivity',min:0,max:.35,s:.01,d:'Chance a foreign agent converts a neighbor or takes damaged ground'},
+ {g:'Rage',id:'sens',l:'Sensitivity to foreign',min:0,max:1,s:.01,d:'How readily a bonded agent next to a foreign one turns to rage'},
+ {g:'Rage',id:'contagion',l:'Rage contagion',min:0,max:.5,s:.01,d:'Rage converts bonded neighbors, only where foreign is present'},
+ {g:'Rage',id:'attack',l:'Attack strength',min:0,max:1,s:.01,d:'Chance per raging neighbor of destroying a target'},
+ {g:'Rage',id:'collateral',l:'Collateral damage',min:0,max:.5,s:.01,d:'Dense rage damages bonded tissue (cytokine storm)'},
+ {g:'Rage',id:'cool',l:'Cooling rate',min:0,max:.3,s:.005,d:'Chance rage settles back to bond when no target is near'},
+ {g:'Rage',id:'rumin',l:'Rumination',min:0,max:1,s:.01,d:'Surrounding rage slows cooling'},
+ {g:'Perception',id:'misBase',l:'Random misperception',min:0,max:.003,s:.0001,d:'Baseline chance a member is read as foreign'},
+ {g:'Perception',id:'mimicry',l:'Mimicry',min:0,max:.5,s:.01,d:'Members next to real foreign agents get misread'},
+ {g:'Perception',id:'spread',l:'Epitope spreading',min:0,max:.5,s:.01,d:'Misidentified members make neighbors look suspect'},
+ {g:'Perception',id:'hyper',l:'Hypervigilance',min:0,max:.06,s:.001,d:'Rage with no real target misreads nearby members'},
+ {g:'Binding',id:'cohesion',l:'Cohesion',min:0,max:1,s:.01,d:'Bonded neighbors damp infection and panic'},
+ {g:'Binding',id:'regen',l:'Regeneration',min:0,max:.3,s:.005,d:'Bonded neighbors rebuild damaged ground'},
+ {g:'Tolerance',id:'regFrac',l:'Regulator share',min:0,max:.25,s:.01,d:'Share of agents that are regulators (also used when ground regrows)'},
+ {g:'Tolerance',id:'tol',l:'Tolerance strength',min:0,max:1,s:.01,d:'Regulators damp contagion and restore misidentified members'},
+ {g:'Feedback',id:'fbGain',l:'Feedback strength',min:0,max:3,s:.05,d:'How strongly rage and self-damage push the climate toward crisis'},
+ {g:'Feedback',id:'fbSpeed',l:'Adaptation speed',min:.002,max:.05,s:.001,d:'How fast the climate follows conditions, in both directions'}];
+const GDESC={Threat:'How hard the outside presses in.',Rage:'The defense: how it ignites, fights, spreads and settles.',Perception:'How the society comes to mistake its own members for foreign ones.',Binding:'The affiliative fabric that holds the society together.',Tolerance:'The regulators, the brakes on the defense.',Feedback:'When on, a slow climate variable tracks rage and self-damage. A tense climate erodes tolerance, raises sensitivity and contagion, slows cooling, feeds hypervigilance and makes regulators targets. Calm lets it recover.'};
+const BASE={invasion:.6,infect:.08,sens:.6,contagion:.15,attack:.5,collateral:.02,cool:.12,rumin:.2,misBase:.0002,mimicry:.03,spread:.03,hyper:.003,cohesion:.6,regen:.08,regFrac:.06,tol:.6,fbGain:.6,fbSpeed:.01};
+const PRESETS=[
+ ['Healthy defense',{}],
+ ['Immunosuppressed',{sens:.1,contagion:.02,attack:.15}],
+ ['Overwhelming invasion',{invasion:2.6,infect:.22}],
+ ['Mimicry spiral',{mimicry:.35,spread:.35,tol:.15}],
+ ['Cytokine storm',{contagion:.45,collateral:.32,rumin:.8,cool:.03,invasion:1}],
+ ['Chronic inflammation',{hyper:.006,cool:.03,rumin:.7,collateral:.015,invasion:.2}],
+ ['Hygiene hypothesis',{invasion:0,hyper:.045,misBase:.0015,tol:.3,cool:.04}],
+ ['Purge the regulators',{regFrac:0,tol:0,spread:.4,mimicry:.2}],
+ ['Slow slide (feedback)',{fbGain:.88,fbSpeed:.006,invasion:.7},true]];
+const P={};
+let saved={};try{saved=JSON.parse(localStorage.getItem('ragesim')||'{}')}catch(e){}
+const groups={};
+for(const p of PARAMS){(groups[p.g]=groups[p.g]||[]).push(p)}
+$('controls').innerHTML=Object.keys(groups).map(g=>`<fieldset><legend>${g}</legend><p class="gdesc">${GDESC[g]}</p>${groups[g].map(p=>`<div class="ctl"><label for="p_${p.id}">${p.l}<output id="o_${p.id}"></output></label><input type="range" id="p_${p.id}" min="${p.min}" max="${p.max}" step="${p.s}"><small>${p.d}</small></div>`).join('')}</fieldset>`).join('');
+let fbOn=!!saved.fbOn,C=0;
+{const fs=[...$('controls').querySelectorAll('fieldset')].pop();fs.querySelector('.gdesc').insertAdjacentHTML('afterend','<button id="fb" aria-pressed="false" style="margin:4px 0 6px">Feedback: off</button>');}
+function fbUI(){const b=$('fb'),t=$('fbq');for(const x of [b,t]){x.textContent='Feedback: '+(fbOn?'on':'off');x.classList.toggle('on',fbOn);x.setAttribute('aria-pressed',fbOn)}}
+const fmt=(p,v)=>p.max<=.01?v.toFixed(4):p.max<=.1?v.toFixed(3):v.toFixed(2);
+function setVals(v){for(const p of PARAMS){const el=$('p_'+p.id);el.value=v[p.id];P[p.id]=+el.value;$('o_'+p.id).textContent=fmt(p,P[p.id])}}
+function save(){try{localStorage.setItem('ragesim',JSON.stringify(Object.assign({fbOn},P)))}catch(e){}}
+setVals(Object.assign({},BASE,saved));
+for(const p of PARAMS){$('p_'+p.id).addEventListener('input',e=>{P[p.id]=+e.target.value;$('o_'+p.id).textContent=fmt(p,P[p.id]);markPreset(-1);save()})}
+let preset=-1;
+$('presets').innerHTML=PRESETS.map((p,i)=>`<button data-i="${i}">${p[0]}</button>`).join('');
+function markPreset(i){preset=i;for(const b of $('presets').children)b.classList.toggle('on',+b.dataset.i===i)}
+$('presets').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i;setVals(Object.assign({},BASE,PRESETS[i][1]));fbOn=!!PRESETS[i][2];fbUI();save();markPreset(i);reset()});
+
+let W,N,st,nx,rf,nrf,tick=0,hist=[],lossW=[],ledger;
+const R=Math.random;
+function reset(){
+ W=+$('size').value;N=W*W;st=new Uint8Array(N);nx=new Uint8Array(N);rf=new Uint8Array(N);nrf=new Uint8Array(N);
+ for(let i=0;i<N;i++)st[i]=R()<P.regFrac?REG:BOND;
+ tick=0;C=0;hist=[];lossW=[];ledger={inf:0,auto:0,coll:0,kill:0};
+ outbreak(Math.max(2,Math.round(W/30)));
+ off.width=W;off.height=W;img=octx.createImageData(W,W);
+ record([0,0,0,0]);render();
+}
+function outbreak(r){const cx=(R()*W)|0,cy=(R()*W)|0;r=r||3;
+ for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){if(dx*dx+dy*dy>r*r)continue;const i=((cy+dy+W)%W)*W+((cx+dx+W)%W);if(st[i]!==RAGE){st[i]=FOE;rf[i]=0}}}
+const cnt=new Int32Array(6);
+function eff(){const c=fbOn?C:0;return Object.assign({},P,{tol:P.tol*(1-c),sens:Math.min(1,P.sens*(1+c)),contagion:Math.min(.6,P.contagion*(1+c)),cool:P.cool*(1-.7*c),hyper:P.hyper+.03*c,regTarget:1+5*c})}
+function step(){
+ const p=eff();let inf=0,auto=0,coll=0,kill=0;
+ for(let y=0;y<W;y++){const ym=((y-1+W)%W)*W,y0=y*W,yp=((y+1)%W)*W;
+  for(let x=0;x<W;x++){const xm=(x-1+W)%W,xp=(x+1)%W,i=y0+x;
+   cnt.fill(0);
+   cnt[st[ym+xm]]++;cnt[st[ym+x]]++;cnt[st[ym+xp]]++;cnt[st[y0+xm]]++;cnt[st[y0+xp]]++;cnt[st[yp+xm]]++;cnt[st[yp+x]]++;cnt[st[yp+xp]]++;
+   const nG=cnt[REG],nB=cnt[BOND]+nG,nR=cnt[RAGE],nF=cnt[FOE],nE=cnt[ERR];
+   const s=st[i];let o=s,of=rf[i];
+   const tolF=Math.pow(1-p.tol,nG),coh=1-.75*p.cohesion*nB/8;
+   if(s===EMPTY){
+    if(nF&&R()<1-Math.pow(1-p.infect,nF))o=FOE;
+    else if(R()<p.regen*nB/8){o=R()<p.regFrac?REG:BOND;of=0}
+   }else if(s===BOND||s===REG){
+    if(nF&&R()<(1-Math.pow(1-p.infect,nF))*coh){o=FOE;of=0;inf++}
+    else if(nR&&R()<p.collateral*(nR/8)*(nR/8)*2){o=EMPTY;of=0;coll++}
+    else if(R()<(p.misBase+p.mimicry*nF/8+p.spread*nE/8+(nF===0?p.hyper*nR/8:0))*tolF*(s===REG?p.regTarget:1)){o=ERR;of=s===REG?1:0}
+    else if(s===BOND&&(nF||nE)){
+     const pA=1-Math.pow(1-p.sens*.5,nF+nE*tolF),pC=(1-Math.pow(1-p.contagion,nR))*tolF;
+     if(R()<(1-(1-pA)*(1-pC))*coh)o=RAGE;
+    }
+   }else if(s===RAGE){
+    if(!nF&&!nE&&R()<Math.min(1,p.cool*(1-p.rumin*nR/8)*(1+nG)))o=BOND;
+   }else if(s===FOE){
+    if(nR&&R()<1-Math.pow(1-p.attack,nR)){o=EMPTY;kill++}
+   }else if(s===ERR){
+    if(nR&&R()<1-Math.pow(1-p.attack,nR)){o=EMPTY;of=0;auto++}
+    else if(R()<1-Math.pow(1-p.tol*.5,nG)+(nR?0:.01)){o=rf[i]?REG:BOND;of=0}
+   }
+   nx[i]=o;nrf[i]=of;
+  }}
+ let t=st;st=nx;nx=t;t=rf;rf=nrf;nrf=t;
+ const exp=p.invasion*N/1000;let k=Math.floor(exp)+(R()<exp%1?1:0);
+ while(k-->0){const i=(R()*N)|0;if(st[i]===BOND||st[i]===REG||st[i]===EMPTY){st[i]=FOE;rf[i]=0}}
+ tick++;ledger.inf+=inf;ledger.auto+=auto;ledger.coll+=coll;ledger.kill+=kill;
+ const h=record([inf,auto,coll,kill]);
+ if(fbOn){const target=Math.min(1,P.fbGain*(h.r*6+(auto+coll)/N*40));C+=P.fbSpeed*(target-C)}else C=0;
+}
+function record(l){
+ const c=[0,0,0,0,0,0];for(let i=0;i<N;i++)c[st[i]]++;
+ hist.push({t:tick,b:(c[1]+c[2])/N,g:c[2]/N,r:c[3]/N,f:c[4]/N,e:c[5]/N,x:c[0]/N,c:C});if(hist.length>600)hist.shift();
+ lossW.push(l);if(lossW.length>150)lossW.shift();return hist[hist.length-1];
+}
+
+// grid rendering
+const cv=$('grid'),ctx=cv.getContext('2d'),off=document.createElement('canvas'),octx=off.getContext('2d');let img;
+const COL=[[42,45,49],[31,154,122],[31,154,122],[229,72,77],[155,108,240],[184,148,31]];
+function render(){
+ const d=img.data;for(let i=0;i<N;i++){const c=COL[st[i]],j=i*4;d[j]=c[0];d[j+1]=c[1];d[j+2]=c[2];d[j+3]=255}
+ octx.putImageData(img,0,0);ctx.imageSmoothingEnabled=false;ctx.drawImage(off,0,0,cv.width,cv.height);
+ const cs=cv.width/W;
+ if(cs>=4){const a=cs*.38,b=cs*.46;
+  ctx.fillStyle='#dff7ef';for(let i=0;i<N;i++)if(st[i]===REG){const x=i%W,y=(i/W)|0;ctx.fillRect(x*cs+(cs-a)/2,y*cs+(cs-a)/2,a,a)}
+  ctx.fillStyle='#141618';for(let i=0;i<N;i++)if(st[i]===ERR){const x=i%W,y=(i/W)|0;ctx.fillRect(x*cs+(cs-b)/2,y*cs+(cs-b)/2,b,b)}}
+ $('tick').textContent='tick '+tick.toLocaleString();
+ panel();drawChart();
+}
+const gro=new ResizeObserver(()=>{const r=cv.getBoundingClientRect(),dpr=devicePixelRatio||1;cv.width=Math.round(r.width*dpr);cv.height=Math.round(r.height*dpr);if(img)render()});gro.observe(cv);
+
+// diagnosis and bars
+const pct=v=>(v*100).toFixed(v<.1?1:0)+'%';
+function panel(){
+ const h=hist[hist.length-1];if(!h)return;
+ let li=0,la=0,lc=0;for(const l of lossW){li+=l[0];la+=l[1];lc+=l[2]}
+ let rAvg=0,fAvg=0;const win=hist.slice(-150);for(const q of win){rAvg+=q.r;fAvg+=q.f}rAvg/=win.length;fAvg/=win.length;
+ const fPrev=hist[Math.max(0,hist.length-60)].f,self=la+lc;
+ let s,w;
+ if(h.b<.15){const tot=ledger.auto+ledger.coll;s='Collapse';w=tot>ledger.inf?'The society fell to its own defenses. Friendly fire and collateral damage did more harm than the invaders.':'The invasion overran the bonds faster than rage could clear it.'}
+ else if(h.f>.2&&h.f>=fPrev)s='Overrun',w='The foreign is outpacing the defense. Bonds are being converted faster than rage can respond.';
+ else if(rAvg>.04&&rAvg>12*fAvg&&self<N*.2)s='Chronic inflammation',w='Rage is staying lit with almost nothing real to fight, slowly wearing the bonds down.';
+ else if(self>N*.03&&self>1.2*li){if(la>=lc)s='Autoimmune spiral',w='Rage is mostly destroying misidentified members of its own society, and each attack makes the neighbors look suspect.';else s='Cytokine storm',w='The response is doing more damage than the threat: dense rage is wrecking bonded tissue around the targets.'}
+ else if(h.f>.03&&h.r<h.f*.5)s='Under-defended',w='Threats are spreading while rage stays low. Too little sensitivity or attack strength leaves the society open.';
+ else if(h.f>.004||h.r>.01)s='Defending, holding',w='Rage flares around threats, clears them, and settles back into bonds.';
+ else s='Calm, bonds holding',w='Little threat and little rage. The bonds are carrying the society.';
+ if(fbOn&&h.c>.5&&s!=='Collapse')w+=' The feedback loop has taken hold: the climate is now sustaining the crisis.';
+ $('dxs').textContent=s;$('dxw').textContent=w;
+ const E=eff();$('clim').innerHTML=fbOn?`<b>Climate ${pct(C)}</b>: tolerance ${E.tol.toFixed(2)} (set ${P.tol.toFixed(2)}), sensitivity ${E.sens.toFixed(2)}, contagion ${E.contagion.toFixed(2)}, cooling ${E.cool.toFixed(3)}`:'Feedback is off. The dials stay where you set them.';
+ const rows=[['Bonded',h.b-h.g,'var(--bond)'],['Regulators',h.g,'var(--bond)'],['Raging',h.r,'var(--rage)'],['Foreign, real',h.f,'var(--foe)'],['Misidentified',h.e,'var(--err)'],['Damaged',h.x,'var(--dmg)']];
+ $('pop').innerHTML=rows.map(r=>`<div class="bar"><span>${r[0]}</span><span class="t"><i style="width:${(r[1]*100).toFixed(1)}%;background:${r[2]}"></i></span><b>${pct(r[1])}</b></div>`).join('');
+ const L=ledger,tot=Math.max(1,L.inf+L.auto+L.coll);
+ const lr=[['By the foreign',L.inf,'var(--foe)'],['Friendly fire',L.auto,'var(--err)'],['Collateral',L.coll,'var(--rage)']];
+ $('ledger').innerHTML=lr.map(r=>`<div class="bar"><span>${r[0]}</span><span class="t"><i style="width:${(r[1]/tot*100).toFixed(1)}%;background:${r[2]}"></i></span><b>${r[1].toLocaleString()}</b></div>`).join('')+`<div class="bar" style="color:var(--mute)"><span>Threats destroyed</span><span></span><b>${L.kill.toLocaleString()}</b></div>`;
+}
+
+// chart
+const ch=$('chart'),cx2=ch.getContext('2d'),tip=$('tip');let hover=-1;
+const SER=[['b','Bonded','--bond'],['r','Raging','--rage'],['f','Foreign','--foe'],['e','Misidentified','--err'],['x','Damaged','--dmg'],['c','Climate','--ink']];
+function cssv(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim()}
+function resolve(n){const t=document.createElement('i');t.style.color=`var(${n})`;document.body.appendChild(t);const c=getComputedStyle(t).color;t.remove();return c}
+let colCache=null;
+function drawChart(){
+ const dpr=devicePixelRatio||1,Wc=ch.clientWidth,Hc=ch.clientHeight;if(!Wc)return;
+ if(ch.width!==Math.round(Wc*dpr)){ch.width=Math.round(Wc*dpr);ch.height=Math.round(Hc*dpr)}
+ if(!colCache)colCache={ink:resolve('--mute'),line:resolve('--line'),s:SER.map(s=>resolve(s[2]))};
+ const c=cx2;c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,Wc,Hc);
+ const narrow=Wc<420,L=36,Rr=narrow?12:104,T=10,B=24,pw=Wc-L-Rr,ph=Hc-T-B;
+ c.font='12px Instrument Sans, system-ui, sans-serif';c.fillStyle=colCache.ink;c.strokeStyle=colCache.line;c.lineWidth=1;
+ for(const v of [0,.5,1]){const y=T+ph*(1-v);c.beginPath();c.moveTo(L,y+.5);c.lineTo(L+pw,y+.5);c.stroke();c.textAlign='right';c.textBaseline='middle';c.fillText((v*100)+'%',L-6,y)}
+ const n=hist.length;if(n<2)return;
+ const X=k=>L+pw*k/599;
+ c.textAlign='left';c.textBaseline='top';c.fillText('tick '+hist[0].t.toLocaleString(),L,T+ph+6);c.textAlign='right';c.fillText(hist[n-1].t.toLocaleString(),L+pw*(n-1)/599,T+ph+6);
+ c.lineWidth=2;c.lineJoin='round';
+ const ends=[];
+ SER.forEach((s,si)=>{if(s[0]==='c'&&!fbOn&&!hist.some(q=>q.c>0))return;c.strokeStyle=colCache.s[si];c.setLineDash(s[0]==='c'?[5,4]:[]);c.beginPath();for(let k=0;k<n;k++){const y=T+ph*(1-hist[k][s[0]]);k?c.lineTo(X(k),y):c.moveTo(X(k),y)}c.stroke();c.setLineDash([]);ends.push({y:T+ph*(1-hist[n-1][s[0]]),l:s[1],v:hist[n-1][s[0]],c:colCache.s[si]})});
+ if(!narrow){for(const e of ends)e.y=Math.max(T+6,e.y);ends.sort((a,b)=>a.y-b.y);for(let k=1;k<ends.length;k++)if(ends[k].y-ends[k-1].y<14)ends[k].y=ends[k-1].y+14;
+  const over=ends.length?ends[ends.length-1].y-(T+ph+4):0;if(over>0)for(const e of ends)e.y-=over;
+  c.textAlign='left';c.textBaseline='middle';const ex=X(n-1)+8;
+  for(const e of ends){c.fillStyle=e.c;c.fillRect(ex,e.y-4,8,8);c.fillStyle=colCache.ink;c.fillText(e.l+' '+pct(e.v),ex+12,e.y)}}
+ if(hover>=0&&hover<n){const hx=X(hover);c.strokeStyle=colCache.ink;c.lineWidth=1;c.beginPath();c.moveTo(hx+.5,T);c.lineTo(hx+.5,T+ph);c.stroke();
+  const h=hist[hover];tip.innerHTML=`<b>Tick ${h.t.toLocaleString()}</b><br>`+SER.map((s,si)=>`<i class="sw" style="background:${colCache.s[si]};width:10px;height:10px"></i>${s[1]} ${pct(h[s[0]])}`).join('<br>');
+  tip.style.display='block';const tw=tip.offsetWidth;tip.style.left=Math.min(Math.max(0,hx+12),Wc-tw)+'px';tip.style.top='8px'}else tip.style.display='none';
+}
+ch.addEventListener('pointermove',e=>{const r=ch.getBoundingClientRect(),pw=r.width-36-(r.width<420?12:104);hover=Math.round((e.clientX-r.left-36)/pw*599);if(hover<0||hover>=hist.length)hover=-1;drawChart()});
+ch.addEventListener('pointerleave',()=>{hover=-1;drawChart()});
+new ResizeObserver(()=>drawChart()).observe($('fig'));
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{colCache=null;drawChart()});
+new MutationObserver(()=>{colCache=null;drawChart()}).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+
+// painting
+let tool=FOE,painting=false;
+$('tools').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;tool=+b.dataset.t;for(const x of $('tools').children)x.classList.toggle('on',x===b)});
+function paint(e){const r=cv.getBoundingClientRect(),gx=Math.floor((e.clientX-r.left)/r.width*W),gy=Math.floor((e.clientY-r.top)/r.height*W),rad=2;
+ for(let dy=-rad;dy<=rad;dy++)for(let dx=-rad;dx<=rad;dx++){if(dx*dx+dy*dy>rad*rad+1)continue;const i=((gy+dy+W)%W)*W+((gx+dx+W)%W);st[i]=tool;rf[i]=0}render()}
+cv.addEventListener('pointerdown',e=>{painting=true;cv.setPointerCapture(e.pointerId);paint(e)});
+cv.addEventListener('pointermove',e=>{if(painting)paint(e)});
+cv.addEventListener('pointerup',()=>painting=false);cv.addEventListener('pointercancel',()=>painting=false);
+
+// transport
+let running=!matchMedia('(prefers-reduced-motion: reduce)').matches,acc=0,last=performance.now();
+const playB=$('play');const setPlay=()=>playB.textContent=running?'Pause':'Run';setPlay();
+playB.addEventListener('click',()=>{running=!running;setPlay()});
+$('stepb').addEventListener('click',()=>{step();render()});
+$('reset').addEventListener('click',reset);
+$('outbreak').addEventListener('click',()=>{outbreak(Math.max(3,Math.round(W/20)));render()});
+$('size').addEventListener('change',reset);
+for(const id of ['fb','fbq'])$(id).addEventListener('click',()=>{fbOn=!fbOn;if(!fbOn)C=0;fbUI();markPreset(-1);save();render()});fbUI();
+const sp=$('speed');const so=()=>$('speedo').textContent=sp.value+' ticks/s';sp.addEventListener('input',so);so();
+function frame(t){if(running){acc+=(t-last)/1000*(+sp.value);let k=Math.min(Math.floor(acc),12);acc-=k;if(acc>12)acc=0;if(k>0){while(k--)step();render()}}else acc=0;last=t;requestAnimationFrame(frame)}
+reset();requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
