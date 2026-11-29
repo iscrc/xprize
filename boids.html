@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Boids Flocking Simulation</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom styling for canvas, sliders, and backdrop effects */
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #0b0f19;
+            font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+        canvas {
+            display: block;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+        /* Custom range slider styling */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: #1e293b;
+            border-radius: 9999px;
+            height: 6px;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #38bdf8;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(56, 189, 248, 0.6);
+            transition: transform 0.15s ease, background-color 0.15s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+            background: #7dd3fc;
+        }
+        input[type="range"]::-moz-range-thumb {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #38bdf8;
+            cursor: pointer;
+            border: none;
+            box-shadow: 0 0 10px rgba(56, 189, 248, 0.6);
+        }
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.75);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.7);
+        }
+    </style>
+</head>
+<body class="relative text-slate-200">
+    <!-- Simulation Canvas -->
+    <canvas id="boidsCanvas"></canvas>
+
+    <!-- Top Minimal Header & Status -->
+    <header class="absolute top-4 left-4 z-10 pointer-events-none">
+        <h1 class="text-lg md:text-xl font-bold tracking-wider text-slate-100 flex items-center gap-2">
+            <span class="inline-block w-2.5 h-2.5 rounded-full bg-cyan-400 animate-pulse"></span>
+            BOIDS FLOCKING SIMULATION
+        </h1>
+        <p class="text-xs text-slate-400 mt-0.5">Click or drag anywhere to attract the flock</p>
+    </header>
+
+    <!-- Floating Interactive Controls Panel -->
+    <aside class="absolute bottom-6 left-1/2 -translate-x-1/2 z-20 w-11/12 max-w-lg glass-panel rounded-2xl p-4 md:p-5">
+        <div class="flex flex-col gap-4">
+            
+            <!-- Slider 1: Number of Boids -->
+            <div class="space-y-1.5">
+                <div class="flex justify-between items-center text-xs font-semibold uppercase tracking-wider">
+                    <label for="boidCountSlider" class="text-slate-300">Number of Boids</label>
+                    <span id="boidCountVal" class="text-cyan-400 font-mono text-sm">120</span>
+                </div>
+                <input 
+                    type="range" 
+                    id="boidCountSlider" 
+                    min="20" 
+                    max="300" 
+                    value="120" 
+                    step="1" 
+                    class="w-full cursor-pointer"
+                >
+            </div>
+
+            <!-- Slider 2: Neighbor Tracking / Cohesion -->
+            <div class="space-y-1.5">
+                <div class="flex justify-between items-center text-xs font-semibold uppercase tracking-wider">
+                    <label for="trackingSlider" class="text-slate-300">Neighbor Tracking / Cohesion</label>
+                    <span id="trackingVal" class="text-cyan-400 font-mono text-sm">1.0x</span>
+                </div>
+                <input 
+                    type="range" 
+                    id="trackingSlider" 
+                    min="0.1" 
+                    max="3.0" 
+                    value="1.0" 
+                    step="0.05" 
+                    class="w-full cursor-pointer"
+                >
+                <div class="flex justify-between text-[10px] text-slate-500 font-mono">
+                    <span>Scattered & Loose</span>
+                    <span>Tightly Clustered</span>
+                </div>
+            </div>
+
+            <!-- Action Buttons Row -->
+            <div class="flex items-center justify-between pt-1 border-t border-slate-700/50 text-xs">
+                <button 
+                    id="scatterBtn" 
+                    class="px-3 py-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 active:scale-95 transition-all text-slate-300 hover:text-white border border-slate-600/40"
+                    title="Scatter boids outward"
+                >
+                    ⚡ Scatter Pulse
+                </button>
+                <button 
+                    id="resetBtn" 
+                    class="px-3 py-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 active:scale-95 transition-all text-slate-300 hover:text-white border border-slate-600/40"
+                    title="Reset to default values"
+                >
+                    ↺ Reset Defaults
+                </button>
+            </div>
+        </div>
+    </aside>
+
+    <script>
+        // --- 2D Vector Helper ---
+        class Vector2D {
+            constructor(x = 0, y = 0) {
+                this.x = x;
+                this.y = y;
+            }
+            set(x, y) {
+                this.x = x;
+                this.y = y;
+                return this;
+            }
+            add(v) {
+                this.x += v.x;
+                this.y += v.y;
+                return this;
+            }
+            sub(v) {
+                this.x -= v.x;
+                this.y -= v.y;
+                return this;
+            }
+            mult(n) {
+                this.x *= n;
+                this.y *= n;
+                return this;
+            }
+            div(n) {
+                if (n !== 0) {
+                    this.x /= n;
+                    this.y /= n;
+                }
+                return this;
+            }
+            magSq() {
+                return this.x * this.x + this.y * this.y;
+            }
+            mag() {
+                return Math.sqrt(this.magSq());
+            }
+            normalize() {
+                const m = this.mag();
+                if (m !== 0) this.div(m);
+                return this;
+            }
+            limit(max) {
+                if (this.magSq() > max * max) {
+                    this.normalize().mult(max);
+                }
+                return this;
+            }
+            heading() {
+                return Math.atan2(this.y, this.x);
+            }
+            static sub(v1, v2) {
+                return new Vector2D(v1.x - v2.x, v1.y - v2.y);
+            }
+            static dist(v1, v2) {
+                const dx = v1.x - v2.x;
+                const dy = v1.y - v2.y;
+                return Math.sqrt(dx * dx + dy * dy);
+            }
+            static random2D() {
+                const angle = Math.random() * Math.PI * 2;
+                return new Vector2D(Math.cos(angle), Math.sin(angle));
+            }
+        }
+
+        // --- Boid Entity ---
+        class Boid {
+            constructor(x, y) {
+                this.position = new Vector2D(x, y);
+                this.velocity = Vector2D.random2D().mult((Math.random() * 2) + 2);
+                this.acceleration = new Vector2D();
+                this.maxSpeed = 3.8;
+                this.maxForce = 0.16;
+                this.size = 6.5;
+                // Hue variations for aesthetic depth
+                this.hue = Math.floor(180 + Math.random() * 45); // Cyan-blue range
+            }
+
+            applyForce(force) {
+                this.acceleration.add(force);
+            }
+
+            // Toroidal canvas boundary wrapping
+            edges(width, height) {
+                const pad = this.size * 2;
+                if (this.position.x < -pad) this.position.x = width + pad;
+                if (this.position.y < -pad) this.position.y = height + pad;
+                if (this.position.x > width + pad) this.position.x = -pad;
+                if (this.position.y > height + pad) this.position.y = -pad;
+            }
+
+            // Flocking Rule 1: Separation
+            // Steer to avoid crowding local flockmates
+            separation(boids) {
+                const perceptionRadius = 35;
+                const steer = new Vector2D();
+                let total = 0;
+
+                for (let i = 0; i < boids.length; i++) {
+                    const other = boids[i];
+                    if (other === this) continue;
+
+                    const d = Vector2D.dist(this.position, other.position);
+                    if (d > 0 && d < perceptionRadius) {
+                        const diff = Vector2D.sub(this.position, other.position);
+                        diff.normalize();
+                        diff.div(d); // Closer = stronger repulsive force
+                        steer.add(diff);
+                        total++;
+                    }
+                }
+
+                if (total > 0) {
+                    steer.div(total);
+                    if (steer.mag() > 0) {
+                        steer.normalize();
+                        steer.mult(this.maxSpeed);
+                        steer.sub(this.velocity);
+                        steer.limit(this.maxForce * 1.5);
+                    }
+                }
+                return steer;
+            }
+
+            // Flocking Rule 2: Alignment
+            // Steer towards the average heading of local flockmates
+            alignment(boids, trackingScale) {
+                const perceptionRadius = 60 * trackingScale;
+                const avgVelocity = new Vector2D();
+                let total = 0;
+
+                for (let i = 0; i < boids.length; i++) {
+                    const other = boids[i];
+                    if (other === this) continue;
+
+                    const d = Vector2D.dist(this.position, other.position);
+                    if (d > 0 && d < perceptionRadius) {
+                        avgVelocity.add(other.velocity);
+                        total++;
+                    }
+                }
+
+                if (total > 0) {
+                    avgVelocity.div(total);
+                    avgVelocity.normalize();
+                    avgVelocity.mult(this.maxSpeed);
+                    const steer = Vector2D.sub(avgVelocity, this.velocity);
+                    steer.limit(this.maxForce);
+                    return steer;
+                }
+                return new Vector2D();
+            }
+
+            // Flocking Rule 3: Cohesion
+            // Steer to move toward the center of mass of local flockmates
+            cohesion(boids, trackingScale) {
+                const perceptionRadius = 75 * trackingScale;
+                const centerOfMass = new Vector2D();
+                let total = 0;
+
+                for (let i = 0; i < boids.length; i++) {
+                    const other = boids[i];
+                    if (other === this) continue;
+
+                    const d = Vector2D.dist(this.position, other.position);
+                    if (d > 0 && d < perceptionRadius) {
+                        centerOfMass.add(other.position);
+                        total++;
+                    }
+                }
+
+                if (total > 0) {
+                    centerOfMass.div(total);
+                    return this.seek(centerOfMass);
+                }
+                return new Vector2D();
+            }
+
+            // Steer towards a target position
+            seek(target) {
+                const desired = Vector2D.sub(target, this.position);
+                desired.normalize();
+                desired.mult(this.maxSpeed);
+                const steer = Vector2D.sub(desired, this.velocity);
+                steer.limit(this.maxForce);
+                return steer;
+            }
+
+            flock(boids, trackingMultiplier) {
+                const sep = this.separation(boids);
+                const ali = this.alignment(boids, trackingMultiplier);
+                const coh = this.cohesion(boids, trackingMultiplier);
+
+                // Base weights
+                sep.mult(1.5);
+                ali.mult(1.0 * trackingMultiplier);
+                coh.mult(1.0 * trackingMultiplier);
+
+                this.applyForce(sep);
+                this.applyForce(ali);
+                this.applyForce(coh);
+            }
+
+            update(width, height) {
+                this.velocity.add(this.acceleration);
+                this.velocity.limit(this.maxSpeed);
+                this.position.add(this.velocity);
+                this.acceleration.mult(0); // Clear accumulated forces
+                this.edges(width, height);
+            }
+
+            draw(ctx) {
+                const theta = this.velocity.heading();
+                ctx.save();
+                ctx.translate(this.position.x, this.position.y);
+                ctx.rotate(theta);
+
+                // Sleek directional arrow / triangle
+                ctx.beginPath();
+                ctx.moveTo(this.size * 1.5, 0);               // Tip pointing forward
+                ctx.lineTo(-this.size, -this.size * 0.7);     // Left wing
+                ctx.lineTo(-this.size * 0.5, 0);              // Indent
+                ctx.lineTo(-this.size, this.size * 0.7);      // Right wing
+                ctx.closePath();
+
+                // Dynamic glow and coloring
+                ctx.fillStyle = `hsl(${this.hue}, 85%, 65%)`;
+                ctx.shadowColor = `hsla(${this.hue}, 90%, 60%, 0.45)`;
+                ctx.shadowBlur = 6;
+                ctx.fill();
+
+                ctx.restore();
+            }
+        }
+
+        // --- Application State & Setup ---
+        const canvas = document.getElementById('boidsCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // UI Element References
+        const boidCountSlider = document.getElementById('boidCountSlider');
+        const boidCountVal = document.getElementById('boidCountVal');
+        const trackingSlider = document.getElementById('trackingSlider');
+        const trackingVal = document.getElementById('trackingVal');
+        const scatterBtn = document.getElementById('scatterBtn');
+        const resetBtn = document.getElementById('resetBtn');
+
+        let width = 0;
+        let height = 0;
+        let boids = [];
+        let mousePos = null;
+        let isMouseDown = false;
+
+        function resizeCanvas() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            canvas.width = width;
+            canvas.height = height;
+        }
+
+        function createBoid(x = Math.random() * width, y = Math.random() * height) {
+            return new Boid(x, y);
+        }
+
+        function updatePopulation(targetCount) {
+            while (boids.length < targetCount) {
+                boids.push(createBoid());
+            }
+            while (boids.length > targetCount) {
+                boids.pop();
+            }
+        }
+
+        function initSimulation() {
+            resizeCanvas();
+            const initialCount = parseInt(boidCountSlider.value, 10);
+            boids = [];
+            for (let i = 0; i < initialCount; i++) {
+                boids.push(createBoid());
+            }
+        }
+
+        // --- Event Listeners ---
+        window.addEventListener('resize', resizeCanvas);
+
+        boidCountSlider.addEventListener('input', (e) => {
+            const count = parseInt(e.target.value, 10);
+            boidCountVal.textContent = count;
+            updatePopulation(count);
+        });
+
+        trackingSlider.addEventListener('input', (e) => {
+            const val = parseFloat(e.target.value);
+            trackingVal.textContent = val.toFixed(2) + 'x';
+        });
+
+        // Interactive Pointer Control (Attractor)
+        function handlePointerDown(e) {
+            // Avoid capturing clicks inside the UI panel
+            if (e.target.closest('aside')) return;
+            isMouseDown = true;
+            updatePointerPos(e);
+        }
+
+        function handlePointerMove(e) {
+            if (isMouseDown) {
+                updatePointerPos(e);
+            }
+        }
+
+        function handlePointerUp() {
+            isMouseDown = false;
+            mousePos = null;
+        }
+
+        function updatePointerPos(e) {
+            const clientX = e.clientX || (e.touches && e.touches[0].clientX);
+            const clientY = e.clientY || (e.touches && e.touches[0].clientY);
+            if (clientX !== undefined && clientY !== undefined) {
+                mousePos = new Vector2D(clientX, clientY);
+            }
+        }
+
+        window.addEventListener('mousedown', handlePointerDown);
+        window.addEventListener('mousemove', handlePointerMove);
+        window.addEventListener('mouseup', handlePointerUp);
+
+        window.addEventListener('touchstart', handlePointerDown, { passive: true });
+        window.addEventListener('touchmove', handlePointerMove, { passive: true });
+        window.addEventListener('touchend', handlePointerUp);
+
+        // Scatter Pulse Button
+        scatterBtn.addEventListener('click', () => {
+            const center = new Vector2D(width / 2, height / 2);
+            for (let boid of boids) {
+                const diff = Vector2D.sub(boid.position, center);
+                diff.normalize().mult(boid.maxSpeed * 3.5);
+                boid.velocity = diff;
+            }
+        });
+
+        // Reset Defaults Button
+        resetBtn.addEventListener('click', () => {
+            boidCountSlider.value = 120;
+            boidCountVal.textContent = '120';
+            trackingSlider.value = 1.0;
+            trackingVal.textContent = '1.0x';
+            updatePopulation(120);
+        });
+
+        // --- Main Simulation Loop ---
+        function animate() {
+            // Semi-transparent clear creates smooth cinematic motion trails
+            ctx.fillStyle = 'rgba(11, 15, 25, 0.28)';
+            ctx.fillRect(0, 0, width, height);
+
+            const trackingMultiplier = parseFloat(trackingSlider.value);
+
+            // Draw interaction attractor ripple if active
+            if (isMouseDown && mousePos) {
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(mousePos.x, mousePos.y, 16, 0, Math.PI * 2);
+                ctx.strokeStyle = 'rgba(56, 189, 248, 0.4)';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.arc(mousePos.x, mousePos.y, 4, 0, Math.PI * 2);
+                ctx.fillStyle = '#38bdf8';
+                ctx.fill();
+                ctx.restore();
+            }
+
+            // Update & Render all boids
+            for (let i = 0; i < boids.length; i++) {
+                const boid = boids[i];
+
+                // Flocking interactions
+                boid.flock(boids, trackingMultiplier);
+
+                // Optional attractor steering
+                if (isMouseDown && mousePos) {
+                    const attractForce = boid.seek(mousePos);
+                    attractForce.mult(1.8);
+                    boid.applyForce(attractForce);
+                }
+
+                boid.update(width, height);
+                boid.draw(ctx);
+            }
+
+            requestAnimationFrame(animate);
+        }
+
+        // Start when loaded
+        window.onload = function() {
+            initSimulation();
+            animate();
+        };
+    </script>
+</body>
+</html>
