@@ -13,4 +13,4 @@
 [Democracy](https://iscrc.github.io/xprize/democracy.html)
 
 [Boids](https://iscrc.github.io/xprize/boids.html)
-How to vide code boids (boids_simulation_specification_ai_prompt_template.md)
+[How to vide code boids](boids_simulation_specification_ai_prompt_template.md)
