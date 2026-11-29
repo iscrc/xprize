@@ -1,0 +1,1205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sea Ice Mechanics: Leads, Rafting &amp; Pressure Ridges</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #070c11; --panel: #0d141b; --panel2: #111a23; --line: #1d2a36; --line2: #283847;
+    --text: #dbe5ec; --muted: #8798a7; --dim: #5d6f7f; --accent: #8fd3ff; --accent2: #c7ecff;
+    --lead: #41b8ff; --raft: #d06cff; --ridge: #ff8c42;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 14px; -webkit-font-smoothing: antialiased; }
+  #app { display: grid; grid-template-columns: minmax(0, 1fr) 330px; height: 100vh; }
+  #stage { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 18px 18px 10px; gap: 10px; min-width: 0; background: radial-gradient(ellipse at 50% 40%, #0c151d 0%, #05090d 75%); }
+  #frame { position: relative; border-radius: 6px; overflow: hidden; box-shadow: 0 0 0 1px #1a2834, 0 18px 50px rgba(0,0,0,.55); }
+  #cv { display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+  #hud { position: absolute; left: 10px; top: 10px; padding: 5px 10px 6px; border-radius: 6px; background: rgba(5,10,14,.62); backdrop-filter: blur(3px); pointer-events: none; font-family: 'IBM Plex Mono', monospace; font-size: 12px;
+    color: #e9f2f8; text-shadow: 0 1px 3px rgba(0,0,0,.9), 0 0 8px rgba(0,0,0,.6); line-height: 1.55; }
+  #hud .clock { font-size: 15px; font-weight: 500; letter-spacing: .02em; }
+  #paused { display: none; position: absolute; right: 12px; top: 10px; font-family: 'IBM Plex Mono', monospace; font-size: 11px;
+    letter-spacing: .12em; padding: 3px 8px; border-radius: 3px; background: rgba(5,10,14,.7); color: var(--accent2); pointer-events: none; }
+  #probe { position: absolute; pointer-events: none; display: none; min-width: 170px; padding: 8px 10px; border-radius: 6px;
+    background: rgba(8,14,20,.92); border: 1px solid #2b3d4d; font-size: 12px; line-height: 1.45; box-shadow: 0 6px 20px rgba(0,0,0,.5); }
+  #probe b { font-weight: 600; color: #fff; display: block; margin-bottom: 2px; }
+  #probe .k { color: var(--muted); }
+  #probe .v { font-family: 'IBM Plex Mono', monospace; color: var(--text); }
+  #legend { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; justify-content: center; font-size: 12px; color: var(--muted); min-height: 22px; }
+  #legend .sw { display: inline-flex; align-items: center; gap: 6px; }
+  #legend i { display: inline-block; width: 14px; height: 10px; border-radius: 2px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); }
+  #legend .bar { display: flex; flex-direction: column; gap: 3px; min-width: 300px; }
+  #legend .grad { height: 10px; border-radius: 2px; }
+  #legend .ticks { display: flex; justify-content: space-between; font-family: 'IBM Plex Mono', monospace; font-size: 10.5px; }
+
+  aside { overflow-y: auto; border-left: 1px solid var(--line); background: var(--panel); padding: 20px 20px 36px; }
+  h1 { font-size: 19px; font-weight: 600; margin: 0 0 4px; letter-spacing: -.01em; }
+  .sub { color: var(--muted); font-size: 13px; margin: 0 0 16px; line-height: 1.45; }
+  section { border-top: 1px solid var(--line); padding: 14px 0 4px; }
+  h2 { font-size: 11px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); margin: 0 0 10px; }
+  .row { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+  button { font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line2); border-radius: 6px;
+    padding: 7px 10px; cursor: pointer; transition: background .12s, border-color .12s; }
+  button:hover { border-color: #3b5063; background: #15212c; }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #play { min-width: 92px; font-weight: 600; background: #16324a; border-color: #2c5677; color: #e6f5ff; }
+  #play:hover { background: #1b3d5a; }
+  .seg { display: inline-flex; border: 1px solid var(--line2); border-radius: 6px; overflow: hidden; flex: 1; }
+  .seg button { border: 0; border-radius: 0; flex: 1; padding: 7px 6px; background: transparent; color: var(--muted); font-size: 13px; }
+  .seg button + button { border-left: 1px solid var(--line2); }
+  .seg button.on { background: #1a2e3f; color: #fff; }
+  .ghost { background: transparent; color: var(--muted); font-size: 13px; }
+  .scen { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px; }
+  .scen button { text-align: left; padding: 8px 9px; line-height: 1.3; }
+  .scen button b { display: block; font-weight: 600; font-size: 13px; color: var(--text); margin-bottom: 2px; }
+  .scen button span { font-size: 11.5px; color: var(--muted); }
+  .scen button.on { border-color: #4f86ad; background: #142636; box-shadow: inset 0 0 0 1px #4f86ad; }
+  .scen button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .wind { display: flex; gap: 14px; align-items: center; margin-bottom: 8px; }
+  #dial { width: 104px; height: 104px; flex: none; cursor: grab; touch-action: none; }
+  #dial:active { cursor: grabbing; }
+  .windinfo { flex: 1; min-width: 0; }
+  .windinfo .big { font-family: 'IBM Plex Mono', monospace; font-size: 15px; color: #fff; margin-bottom: 4px; }
+  .windinfo .hint { font-size: 11.5px; color: var(--dim); line-height: 1.35; margin-top: 8px; }
+  .ctl { margin-bottom: 12px; }
+  .ctl label { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); margin-bottom: 5px; }
+  .ctl label output { font-family: 'IBM Plex Mono', monospace; color: var(--text); font-size: 12.5px; }
+  input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 18px; background: transparent; margin: 0; }
+  input[type=range]::-webkit-slider-runnable-track { height: 4px; background: #23323f; border-radius: 2px; }
+  input[type=range]::-moz-range-track { height: 4px; background: #23323f; border-radius: 2px; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--accent2); margin-top: -5px; border: 2px solid #0d141b; }
+  input[type=range]::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: var(--accent2); border: 2px solid #0d141b; }
+  .check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); cursor: pointer; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  .stat { background: var(--panel2); padding: 8px 10px; }
+  .stat .k { font-size: 11px; color: var(--muted); }
+  .stat .v { font-family: 'IBM Plex Mono', monospace; font-size: 15px; color: #fff; margin-top: 2px; }
+  .stat .v small { font-size: 11px; color: var(--muted); }
+  .stat .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; vertical-align: 1px; }
+  .note { font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+  .note ol { padding-left: 18px; margin: 6px 0 0; }
+  .note li { margin-bottom: 4px; }
+  details { font-size: 12.5px; color: var(--muted); line-height: 1.55; }
+  details summary { cursor: pointer; color: var(--text); font-size: 13px; font-weight: 500; margin-bottom: 6px; }
+  details p { margin: 6px 0; }
+  details b { color: var(--text); font-weight: 500; }
+  kbd { font-family: 'IBM Plex Mono', monospace; font-size: 11px; border: 1px solid var(--line2); border-bottom-width: 2px; border-radius: 3px; padding: 0 4px; }
+
+  @media (max-width: 900px) {
+    #app { grid-template-columns: minmax(0, 1fr); height: auto; }
+    #stage { height: auto; padding: 10px 8px 8px; }
+    #hud { font-size: 10.5px; padding: 4px 8px; } #hud .clock { font-size: 12.5px; }
+    aside { border-left: 0; border-top: 1px solid var(--line); }
+    #legend .bar { min-width: 240px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <main id="stage">
+    <div id="frame">
+      <canvas id="cv" aria-label="Sea ice simulation"></canvas>
+      <div id="hud"><div class="clock" id="clock">Day 1 · 00:00</div><div id="windline"></div></div>
+      <div id="paused">PAUSED</div>
+      <div id="probe"></div>
+    </div>
+    <div id="legend"></div>
+  </main>
+
+  <aside>
+    <h1>Sea Ice Mechanics</h1>
+    <p class="sub">Wind-driven pack ice in a fictional Arctic basin. Floes crack open into leads, thin ice rafts, and thicker ice piles up into pressure ridges.</p>
+
+    <section>
+      <div class="row">
+        <button id="play">❚❚ Pause</button>
+        <div class="seg" id="speed">
+          <button data-v="0.5">½×</button><button data-v="1" class="on">1×</button><button data-v="2">2×</button><button data-v="4">4×</button>
+        </div>
+      </div>
+      <div class="row">
+        <button id="reset" style="flex:1">Reset ice</button>
+        <button id="newmap" class="ghost" style="flex:1">New coastline</button>
+      </div>
+    </section>
+
+    <section>
+      <h2>Scenario</h2>
+      <div class="scen" id="scen"></div>
+    </section>
+
+    <section>
+      <h2>Wind</h2>
+      <div class="row"><div class="seg" id="mode"><button data-v="uniform" class="on">Steady wind</button><button data-v="cyclone">Moving storm</button></div></div>
+      <div class="wind">
+        <svg id="dial" viewBox="-60 -60 120 120" aria-label="Wind direction"></svg>
+        <div class="windinfo">
+          <div class="big" id="windbig">from E</div>
+          <div class="ctl" style="margin:0">
+            <label>Speed <output id="uOut">17 m/s</output></label>
+            <input type="range" id="u" min="0" max="28" step="0.5" value="17">
+          </div>
+          <div class="hint" id="windhint">Drag the dial to set where the wind comes from.</div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Conditions</h2>
+      <div class="ctl"><label>Air temperature <output id="tOut">−25 °C</output></label><input type="range" id="t" min="-40" max="-2" step="1" value="-25"></div>
+      <div class="ctl"><label>Ice strength <output id="sOut">1.0×</output></label><input type="range" id="s" min="0.4" max="2.5" step="0.05" value="1"></div>
+      <div class="ctl"><label>Rafting below <output id="rOut">0.30 m</output></label><input type="range" id="rf" min="0.05" max="0.6" step="0.01" value="0.3"></div>
+    </section>
+
+    <section>
+      <h2>Mouse</h2>
+      <div class="row"><div class="seg" id="tool"><button data-v="push" class="on">Push ice</button><button data-v="cut">Cut a lead</button><button data-v="inspect">Inspect</button></div></div>
+      <p class="note" id="toolhint" style="margin:0 0 8px">Drag across the ice to shove it. Push it into a coast to build ridges; hold still to pin it like a grounded berg.</p>
+    </section>
+
+    <section>
+      <h2>View</h2>
+      <div class="row"><div class="seg" id="view"><button data-v="natural" class="on">Natural</button><button data-v="thickness">Thickness</button><button data-v="deform">Deformation</button></div></div>
+      <label class="check"><input type="checkbox" id="arrows" checked> Show wind arrows</label>
+    </section>
+
+    <section>
+      <h2>Readouts</h2>
+      <div class="stats">
+        <div class="stat"><div class="k">Open water</div><div class="v" id="stOpen">–</div></div>
+        <div class="stat"><div class="k">Mean thickness</div><div class="v" id="stH">–</div></div>
+        <div class="stat"><div class="k">Ridged ice</div><div class="v" id="stRidged">–</div></div>
+        <div class="stat"><div class="k">Rafted ice</div><div class="v" id="stRafted">–</div></div>
+        <div class="stat"><div class="k"><span class="dot" style="background:var(--lead)"></span>Fractures</div><div class="v" id="stBreaks">–</div></div>
+        <div class="stat"><div class="k"><span class="dot" style="background:var(--raft)"></span>Rafting events</div><div class="v" id="stRafts">–</div></div>
+        <div class="stat"><div class="k"><span class="dot" style="background:var(--ridge)"></span>Ridging events</div><div class="v" id="stRidges">–</div></div>
+        <div class="stat"><div class="k">Ice volume</div><div class="v" id="stVol">–</div></div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Try this</h2>
+      <div class="note"><ol>
+        <li><b style="color:var(--text);font-weight:500">Offshore wind</b> for about a day: a flaw lead opens along the landfast ice and skins over with dark nilas.</li>
+        <li>Switch to <b style="color:var(--text);font-weight:500">Onshore gale</b>. The young ice in the refrozen lead rafts first (Deformation view, magenta), then the thick floes start building ridges (orange).</li>
+        <li>Raise the rafting cutoff or lower ice strength and repeat to compare.</li>
+      </ol><p style="margin:8px 0 0"><kbd>Space</kbd> pauses.</p></div>
+    </section>
+
+    <section>
+      <details>
+        <summary>How the model works</summary>
+        <p><b>Ice as bonded particles.</b> About 7,000 pieces sit on a 1&nbsp;km triangular lattice, glued by elastic bonds that can break. Floes are clusters whose bonds to their neighbours are weaker, so cracks favour old floe edges but can also cut across a floe.</p>
+        <p><b>Forcing.</b> Wind stress grows with the square of wind speed and is balanced by quadratic ocean drag, giving a free drift of about 2% of the wind speed. Coriolis turning (Northern Hemisphere) sends the ice 20–30° to the right of the wind, which is why a storm makes the ice spread out under it.</p>
+        <p><b>Leads.</b> A bond snaps when it is stretched beyond its strain limit. Limits vary from bond to bond, so fractures run as connected lines and open into leads.</p>
+        <p><b>Rafting and ridging.</b> When two pieces are squeezed past a strength that rises with thickness (force ∝ h<sup>1.5</sup>), the thinner one fails. If both are thinner than the rafting cutoff, one slides over the other and thicknesses add. Otherwise the thinner piece is crushed into rubble on the thicker one, building a pressure ridge. Rubble slumps onto neighbouring ice when the ridge gets too steep.</p>
+        <p><b>Freezing.</b> Open water grows nilas by Stefan's law (thickness² ∝ freezing degree-hours). At 5&nbsp;cm it becomes a new piece of ice. Slow-moving neighbours freeze together, and colder air heals the pack faster.</p>
+        <p><b>Scale.</b> This is an illustration, not a forecast. One "ridged" cell stands for a kilometre-wide ridged zone. The sail is drawn above the ice, and the keel below would be roughly 4–5 times deeper.</p>
+      </details>
+    </section>
+  </aside>
+</div>
+
+<script>
+// ===== Sea-ice discrete-element simulation core (no DOM) =====
+function createSim(Wc, Hc) {
+  const NC = Wc * Hc;
+  // --- physical / numerical constants (units: 1 length unit = 1 km, time = hours, thickness = m) ---
+  const DT = 0.01;                 // h per substep
+  const OMEGA = 35, W2 = OMEGA * OMEGA, CDAMP = 2 * 0.35 * OMEGA, CT = 0.3 * OMEGA;
+  const CW = 2.0, CL = 0.15;       // ocean drag (quadratic, linear)
+  const CA = 0.0104;               // wind stress coefficient -> free drift ~2% of wind speed
+  const FCOR = 0.5;                // Coriolis parameter, 1/h (~1.4e-4 1/s)
+  const STEFAN = 2.69e-5;          // h dh/dt = STEFAN * (-T)   (m^2 / (degC h))
+  const MAXB = 8, EC0 = 0.075, ET0 = 0.05, NIL_SPAWN = 0.05, KP = 8;
+  const P = { mode: 'uniform', windTo: Math.PI, U: 15, T: -25, strength: 1, hraft: 0.3,
+              stormX: Wc * 0.3, stormY: Hc * 0.5, stormSpeed: 4 };
+  const brush = { active: false, x: 0, y: 0, vx: 0, vy: 0, R: 5 };
+  const stats = { breaks: 0, rafts: 0, ridges: 0, time: 0 };
+  let seed = 1, rng = mulberry32(1);
+  const land = new Uint8Array(NC);
+  let landCount = 0, seaCells = 0, N = 0, cap = 0, B = 0, bcap = 0;
+  let x, y, vx, vy, fx, fy, tx, ty, h, r, invm, alive, kind, my, raft, evT, evType, cj, busy, adjN, adj, nxt;
+  let bi, bj, L0, et, balive;
+  let freeP = [], freeB = [];
+  const head = new Int32Array(NC);
+  const nil = new Float32Array(NC), dmin = new Float32Array(NC);
+  const defQ = new Int32Array(40000); let nDef = 0;
+
+  function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  function hash2(ix, iy, s) { let q = (Math.imul(ix, 374761393) + Math.imul(iy, 668265263) + Math.imul(s, 1442695041)) | 0; q = Math.imul(q ^ (q >>> 13), 1274126177); q ^= q >>> 16; return (q >>> 0) / 4294967296; }
+  function vnoise(px, py, s) {
+    const ix = Math.floor(px), iy = Math.floor(py), fx_ = px - ix, fy_ = py - iy;
+    const sx = fx_ * fx_ * (3 - 2 * fx_), sy = fy_ * fy_ * (3 - 2 * fy_);
+    const a = hash2(ix, iy, s), b = hash2(ix + 1, iy, s), c = hash2(ix, iy + 1, s), d = hash2(ix + 1, iy + 1, s);
+    return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+  }
+  function fbm(px, py, s, oct) { let sum = 0, amp = 0.5, f = 1, n = 0; for (let i = 0; i < oct; i++) { sum += amp * vnoise(px * f, py * f, s + i * 17); n += amp; amp *= 0.5; f *= 2; } return sum / n; }
+  function gauss() { let u = 0, v = 0; while (u === 0) u = rng(); v = rng(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(6.2831853 * v); }
+
+  // ---------- coastline ----------
+  function genLand() {
+    land.fill(0);
+    for (let cy = 0; cy < Hc; cy++) for (let cx = 0; cx < Wc; cx++) {
+      const nx = (cx + 0.5) / Wc, ny = (cy + 0.5) / Hc;
+      let L = false;
+      const lc = 0.13 + 0.45 * (fbm(ny * 1.8, 0.5, seed, 3) - 0.5) + 0.25 * (fbm(ny * 6, 3.3, seed + 5, 2) - 0.5);
+      if (nx < lc) L = true;
+      const bc = 0.9 + 0.5 * (fbm(nx * 2.5, 7.1, seed + 9, 3) - 0.5);
+      if (ny > bc) L = true;
+      const tc = 0.05 + 0.3 * (fbm(nx * 3, 2.2, seed + 13, 2) - 0.5);
+      if (ny < tc) L = true;
+      const rc = 0.96 - 0.3 * (fbm(ny * 3, 9.9, seed + 15, 2) - 0.5);
+      if (nx > rc) L = true;
+      // peninsula rising from the south coast
+      const ppx = 0.50 + 0.1 * (fbm(ny * 2, 1.7, seed + 3, 2) - 0.5);
+      if (ny > 0.64 && Math.abs(nx - ppx) < 0.012 + 0.07 * (ny - 0.64)) L = true;
+      // islands
+      const isl = [[0.72, 0.33, 0.065], [0.86, 0.72, 0.03], [0.37, 0.2, 0.022]];
+      for (const [ix, iy, ir] of isl) {
+        const dx = (nx - ix) * (Wc / Hc), dy = ny - iy;
+        if (Math.hypot(dx, dy) < ir * (1 + 0.9 * (fbm(nx * 10, ny * 10, seed + 11, 3) - 0.5))) L = true;
+      }
+      if (cx < 1 || cy < 1 || cx >= Wc - 1 || cy >= Hc - 1) L = true;
+      land[cy * Wc + cx] = L ? 1 : 0;
+    }
+  }
+  function isLandCell(cx, cy) { return cx < 0 || cy < 0 || cx >= Wc || cy >= Hc || land[cy * Wc + cx] === 1; }
+
+  // ---------- allocation ----------
+  function alloc() {
+    x = new Float32Array(cap); y = new Float32Array(cap); vx = new Float32Array(cap); vy = new Float32Array(cap);
+    fx = new Float32Array(cap); fy = new Float32Array(cap); tx = new Float32Array(cap); ty = new Float32Array(cap);
+    h = new Float32Array(cap); r = new Float32Array(cap); invm = new Float32Array(cap);
+    alive = new Uint8Array(cap); kind = new Uint8Array(cap); my = new Uint8Array(cap); raft = new Uint8Array(cap);
+    evT = new Float32Array(cap).fill(-1e9); evType = new Uint8Array(cap); cj = new Float32Array(cap); busy = new Uint8Array(cap);
+    adjN = new Uint8Array(cap); adj = new Int32Array(cap * MAXB); nxt = new Int32Array(cap);
+    bcap = cap * 5;
+    bi = new Int32Array(bcap); bj = new Int32Array(bcap); L0 = new Float32Array(bcap); et = new Float32Array(bcap); balive = new Uint8Array(bcap);
+    N = 0; B = 0; freeP = []; freeB = [];
+  }
+  function newParticle() {
+    if (freeP.length) return freeP.pop();
+    if (N < cap) return N++;
+    return -1;
+  }
+  function addBond(i, j, len, str) {
+    if (adjN[i] >= MAXB || adjN[j] >= MAXB) return -1;
+    const b = freeB.length ? freeB.pop() : (B < bcap ? B++ : -1);
+    if (b < 0) return -1;
+    bi[b] = i; bj[b] = j; L0[b] = len; et[b] = str; balive[b] = 1;
+    adj[i * MAXB + adjN[i]++] = b; adj[j * MAXB + adjN[j]++] = b;
+    return b;
+  }
+  function removeFromAdj(p, b) {
+    const base = p * MAXB, n = adjN[p];
+    for (let k = 0; k < n; k++) if (adj[base + k] === b) { adj[base + k] = adj[base + n - 1]; adjN[p] = n - 1; return; }
+  }
+  function breakBond(b) { balive[b] = 0; removeFromAdj(bi[b], b); removeFromAdj(bj[b], b); freeB.push(b); }
+  function isBonded(i, j) {
+    const base = i * MAXB, n = adjN[i];
+    for (let k = 0; k < n; k++) { const b = adj[base + k]; if (bi[b] === j || bj[b] === j) return true; }
+    return false;
+  }
+  function kill(p) { while (adjN[p] > 0) breakBond(adj[p * MAXB]); alive[p] = 0; freeP.push(p); }
+  function setMass(p) { const m = h[p] + r[p]; invm[p] = 1 / (m < 0.03 ? 0.03 : m); }
+
+  function buildHash() {
+    head.fill(-1);
+    for (let p = 0; p < N; p++) {
+      if (!alive[p]) continue;
+      let cx = x[p] | 0, cy = y[p] | 0;
+      if (cx < 0) cx = 0; else if (cx >= Wc) cx = Wc - 1;
+      if (cy < 0) cy = 0; else if (cy >= Hc) cy = Hc - 1;
+      const c = cy * Wc + cx; nxt[p] = head[c]; head[c] = p;
+    }
+  }
+  function forNeighbors(px, py, rad, cb) {
+    const r2 = rad * rad, c0 = Math.floor(px - rad), c1 = Math.floor(px + rad), r0 = Math.floor(py - rad), r1 = Math.floor(py + rad);
+    for (let gy = r0; gy <= r1; gy++) { if (gy < 0 || gy >= Hc) continue;
+      for (let gx = c0; gx <= c1; gx++) { if (gx < 0 || gx >= Wc) continue;
+        for (let j = head[gy * Wc + gx]; j >= 0; j = nxt[j]) {
+          const dx = x[j] - px, dy = y[j] - py, d2 = dx * dx + dy * dy;
+          if (d2 < r2) cb(j, d2);
+        } } }
+  }
+
+  // ---------- initial state ----------
+  function reset(newMap) {
+    if (newMap) seed = (Math.random() * 1e9) | 0;
+    rng = mulberry32(seed * 7 + 3);
+    genLand();
+    seaCells = 0; landCount = 0;
+    const coast = [];
+    for (let cy = 0; cy < Hc; cy++) for (let cx = 0; cx < Wc; cx++) {
+      if (!land[cy * Wc + cx]) { seaCells++; continue; }
+      let wet = false;
+      for (let dy = -1; dy <= 1 && !wet; dy++) for (let dx = -1; dx <= 1; dx++) if (!isLandCell(cx + dx, cy + dy)) { wet = true; break; }
+      if (wet) coast.push(cx, cy);
+    }
+    cap = coast.length / 2 + Math.ceil(seaCells * 1.35) + 64;
+    alloc();
+    for (let k = 0; k < coast.length; k += 2) {
+      const p = newParticle(); x[p] = coast[k] + 0.5; y[p] = coast[k + 1] + 0.5; alive[p] = 1; kind[p] = 1; invm[p] = 0; h[p] = 0;
+      landCount++;
+    }
+    // floe mosaic
+    const seeds = [];
+    while (seeds.length < 75 * 3) {
+      const sx = 1 + rng() * (Wc - 2), sy = 1 + rng() * (Hc - 2);
+      if (land[(sy | 0) * Wc + (sx | 0)]) continue;
+      const isMY = rng() < 0.24;
+      seeds.push(sx, sy, isMY ? 2.4 + rng() * 1.3 : 0.9 + rng() * 0.9, isMY ? 1 : 0);
+      if (seeds.length >= 75 * 4) break;
+    }
+    const nS = seeds.length / 4;
+    const floeOf = new Int32Array(cap).fill(-1);
+    const rowH = Math.sqrt(3) / 2;
+    for (let ri = 0; ; ri++) {
+      const yy = 0.5 + ri * rowH; if (yy > Hc - 0.3) break;
+      for (let c = 0; ; c++) {
+        const xx = 0.5 + c + (ri & 1) * 0.5; if (xx > Wc - 0.3) break;
+        const cx = xx | 0, cy = yy | 0;
+        if (isLandCell(cx, cy)) continue;
+        let ok = true;
+        for (let dy = -1; dy <= 1 && ok; dy++) for (let dx = -1; dx <= 1; dx++) {
+          if (isLandCell(cx + dx, cy + dy)) { const ddx = cx + dx + 0.5 - xx, ddy = cy + dy + 0.5 - yy; if (ddx * ddx + ddy * ddy < 0.95 * 0.95) { ok = false; break; } }
+        }
+        if (!ok) continue;
+        const p = newParticle(); if (p < 0) break;
+        x[p] = xx; y[p] = yy; vx[p] = vy[p] = 0;
+        alive[p] = 1; kind[p] = 0; r[p] = 0; raft[p] = 0; cj[p] = 0.985 + 0.03 * rng(); evT[p] = -1e9;
+        const wx = xx + 9 * (fbm(xx * 0.07, yy * 0.07, seed + 21, 3) - 0.5), wy = yy + 9 * (fbm(xx * 0.07, yy * 0.07, seed + 37, 3) - 0.5);
+        let d1 = 1e9, d2 = 1e9, i1 = 0, i2 = 0;
+        for (let s = 0; s < nS; s++) {
+          const dx = seeds[s * 4] - wx, dy = seeds[s * 4 + 1] - wy, dd = dx * dx + dy * dy;
+          if (dd < d1) { d2 = d1; i2 = i1; d1 = dd; i1 = s; } else if (dd < d2) { d2 = dd; i2 = s; }
+        }
+        d1 = Math.sqrt(d1); d2 = Math.sqrt(d2);
+        const pairYoung = hash2(Math.min(i1, i2), Math.max(i1, i2), seed) < 0.42;
+        if (d2 - d1 < 0.85 && pairYoung) {
+          h[p] = 0.07 + 0.2 * hash2(Math.min(i1, i2), Math.max(i1, i2), seed + 1) * (0.8 + 0.4 * rng());
+          my[p] = 0; floeOf[p] = -2;
+        } else {
+          h[p] = seeds[i1 * 4 + 2] * (0.92 + 0.16 * rng()); my[p] = seeds[i1 * 4 + 3]; floeOf[p] = i1;
+        }
+        setMass(p);
+      }
+    }
+    buildHash();
+    // old ridges
+    for (let k = 0; k < 10; k++) {
+      let px, py; do { px = 2 + rng() * (Wc - 4); py = 2 + rng() * (Hc - 4); } while (land[(py | 0) * Wc + (px | 0)]);
+      let ang = rng() * Math.PI * 2; const len = 10 + rng() * 22, amp = 1.2 + rng() * 2.8;
+      for (let t = 0; t < len; t += 0.5) {
+        ang += (rng() - 0.5) * 0.25; px += Math.cos(ang) * 0.5; py += Math.sin(ang) * 0.5;
+        const a = amp * (0.5 + 0.5 * Math.sin(t * 0.4 + k));
+        forNeighbors(px, py, 0.75, (j) => { if (kind[j] === 0 && floeOf[j] >= 0) { r[j] = Math.max(r[j], a * (0.7 + 0.3 * rng())); setMass(j); } });
+      }
+    }
+    // bonds
+    for (let p = 0; p < N; p++) {
+      if (!alive[p] || kind[p]) continue;
+      forNeighbors(x[p], y[p], 1.16, (j, d2) => {
+        if (j === p || (kind[j] === 0 && j < p)) return;
+        let str = ET0 * Math.exp(0.4 * gauss());
+        if (kind[j] === 1) str *= 1.3;
+        else if (floeOf[p] !== floeOf[j] && floeOf[p] >= 0 && floeOf[j] >= 0) str *= 0.45;
+        addBond(p, j, Math.sqrt(d2), str);
+      });
+    }
+    nil.fill(0);
+    stats.breaks = 0; stats.rafts = 0; stats.ridges = 0; stats.time = 0;
+    placeStorm();
+  }
+
+  // ---------- wind ----------
+  function placeStorm() {
+    const cxm = Wc / 2, cym = Hc / 2, hx = Math.cos(P.windTo), hy = Math.sin(P.windTo);
+    P.stormX = cxm - hx * Wc * 0.22; P.stormY = cym - hy * Hc * 0.22;
+  }
+  function windAt(px, py, out) {
+    let ux, uy; const t = stats.time;
+    if (P.mode === 'cyclone') {
+      const dx = px - P.stormX, dy = py - P.stormY, rr = Math.sqrt(dx * dx + dy * dy) + 1e-6, R = 26;
+      const sp = rr < R ? P.U * rr / R : P.U * Math.pow(R / rr, 0.55);
+      const ex = dx / rr, ey = dy / rr, inflow = 0.36, nrm = 1 / Math.sqrt(1 + inflow * inflow);
+      ux = sp * (ey - inflow * ex) * nrm; uy = sp * (-ex - inflow * ey) * nrm;
+    } else {
+      const a = P.windTo + 0.1 * Math.sin(t * 0.21) + 0.07 * Math.sin(t * 0.077 + 1.3);
+      ux = P.U * Math.cos(a); uy = P.U * Math.sin(a);
+    }
+    const g = 1 + 0.5 * (fbm(px * 0.045 - t * 0.35 * Math.cos(P.windTo), py * 0.045 - t * 0.35 * Math.sin(P.windTo), 99, 2) - 0.5);
+    out[0] = ux * g; out[1] = uy * g;
+  }
+  const wtmp = [0, 0];
+  function computeForcing() {
+    for (let p = 0; p < N; p++) {
+      if (!alive[p] || kind[p]) continue;
+      windAt(x[p], y[p], wtmp);
+      const sp = Math.hypot(wtmp[0], wtmp[1]);
+      tx[p] = CA * sp * wtmp[0]; ty[p] = CA * sp * wtmp[1];
+    }
+    if (brush.active) {
+      const R = brush.R;
+      forNeighbors(brush.x, brush.y, R, (j, d2) => {
+        if (kind[j]) return;
+        const w = 1 - d2 / (R * R), m = 1 / invm[j];
+        tx[j] += KP * m * (brush.vx - vx[j]) * w; ty[j] += KP * m * (brush.vy - vy[j]) * w;
+      });
+    }
+  }
+  function updateStorm(dtF) {
+    if (P.mode !== 'cyclone') return;
+    const hx = Math.cos(P.windTo), hy = Math.sin(P.windTo);
+    P.stormX += hx * P.stormSpeed * dtF; P.stormY += hy * P.stormSpeed * dtF;
+    const dx = P.stormX - Wc / 2, dy = P.stormY - Hc / 2, lim = Math.hypot(Wc, Hc) * 0.5 + 30;
+    if (dx * hx + dy * hy > lim) {
+      const off = (Math.random() - 0.5) * Hc * 0.5;
+      P.stormX = Wc / 2 - hx * lim - hy * off; P.stormY = Hc / 2 - hy * lim + hx * off;
+    }
+  }
+
+  // ---------- mechanics ----------
+  function ecPair(i, j) {
+    const Hi = h[i] + r[i], Hj = h[j] + r[j];
+    let e = EC0 * P.strength * Math.sqrt(Math.max(Math.min(Hi, Hj), 0.03));
+    return e < 0.008 ? 0.008 : (e > 0.35 ? 0.35 : e);
+  }
+  function queueDeform(i, j) { if (nDef < 20000) { defQ[nDef * 2] = i; defQ[nDef * 2 + 1] = j; nDef++; } }
+  function processDeform(i, j) {
+    if (!alive[i] || !alive[j] || busy[i] || busy[j]) return;
+    let s, v, type;
+    if (h[i] < P.hraft && h[j] < P.hraft && r[i] < 0.05 && r[j] < 0.05) {
+      if (Math.random() < 0.5) { s = i; v = j; } else { s = j; v = i; }
+      type = 2;
+    } else {
+      if (h[i] + r[i] >= h[j] + r[j]) { s = i; v = j; } else { s = j; v = i; }
+      type = 3;
+    }
+    const ms = h[s] + r[s] + 0.03, mv = h[v] + r[v] + 0.03;
+    vx[s] = (ms * vx[s] + mv * vx[v]) / (ms + mv); vy[s] = (ms * vy[s] + mv * vy[v]) / (ms + mv);
+    if (type === 2) { h[s] += h[v]; r[s] += r[v]; raft[s] = Math.min(255, raft[s] + 1 + raft[v]); stats.rafts++; }
+    else { r[s] += h[v] + r[v]; stats.ridges++; }
+    if (my[v] && !my[s] && type === 3) my[s] = my[s];
+    evT[s] = stats.time; evType[s] = type;
+    setMass(s);
+    busy[s] = busy[v] = 1;
+    kill(v);
+  }
+
+  function substep(dt) {
+    buildHash();
+    fx.fill(0, 0, N); fy.fill(0, 0, N); busy.fill(0, 0, N); nDef = 0;
+    // bonds
+    for (let b = 0; b < B; b++) {
+      if (!balive[b]) continue;
+      const i = bi[b], j = bj[b];
+      const dx = x[j] - x[i], dy = y[j] - y[i];
+      const dist = Math.sqrt(dx * dx + dy * dy) || 1e-6, nx = dx / dist, ny = dy / dist;
+      const L = L0[b], ext = dist - L, strain = ext / L;
+      if (strain > et[b]) {
+        breakBond(b); stats.breaks++;
+        evT[i] = stats.time; evType[i] = 1; evT[j] = stats.time; evType[j] = 1;
+        continue;
+      }
+      const ice2 = kind[i] === 0 && kind[j] === 0;
+      if (ice2 && dist < Math.min(L, 1) * (1 - ecPair(i, j))) queueDeform(i, j);
+      else if (L > 1.05 && strain < -0.05) { breakBond(b); continue; }
+      const mu = 1 / (invm[i] + invm[j]);
+      const rv = (vx[j] - vx[i]) * nx + (vy[j] - vy[i]) * ny;
+      const F = mu * (W2 * ext + CDAMP * rv);
+      fx[i] += F * nx; fy[i] += F * ny; fx[j] -= F * nx; fy[j] -= F * ny;
+    }
+    // contacts, coast, refreezing
+    const pF = Math.max(0, -P.T - 1.8) / 20 * 0.5 * dt;
+    for (let i = 0; i < N; i++) {
+      if (!alive[i] || kind[i]) continue;
+      const cx = x[i] | 0, cy = y[i] | 0;
+      for (let gy = cy - 1; gy <= cy + 1; gy++) {
+        if (gy < 0 || gy >= Hc) continue;
+        for (let gx = cx - 1; gx <= cx + 1; gx++) {
+          if (gx < 0 || gx >= Wc) continue;
+          for (let j = head[gy * Wc + gx]; j >= 0; j = nxt[j]) {
+            const kj = kind[j];
+            if (kj === 0 && j <= i) continue;
+            const dx = x[j] - x[i], dy = y[j] - y[i], d2 = dx * dx + dy * dy;
+            if (d2 >= 1.8225) continue;
+            const dist = Math.sqrt(d2) || 1e-6, nx = dx / dist, ny = dy / dist;
+            if (kj === 1 && dist < 0.72) {
+              const push = 0.72 - dist; x[i] -= nx * push; y[i] -= ny * push;
+              const vn = vx[i] * nx + vy[i] * ny; if (vn > 0) { vx[i] -= vn * nx; vy[i] -= vn * ny; }
+            }
+            const bonded = isBonded(i, j);
+            if (bonded) continue;
+            const rvx = vx[j] - vx[i], rvy = vy[j] - vy[i];
+            if (dist < 1) {
+              const ov = 1 - dist, mu = 1 / (invm[i] + invm[j]);
+              const rv = rvx * nx + rvy * ny;
+              let Fn = mu * (W2 * ov - CDAMP * rv); if (Fn < 0) Fn = 0;
+              const tvx = rvx - rv * nx, tvy = rvy - rv * ny, Ft = mu * CT;
+              fx[i] += -Fn * nx + Ft * tvx; fy[i] += -Fn * ny + Ft * tvy;
+              fx[j] -= -Fn * nx + Ft * tvx; fy[j] -= -Fn * ny + Ft * tvy;
+              if (kj === 0 && ov > ecPair(i, j)) queueDeform(i, j);
+            }
+            if (pF > 0 && Math.random() < pF && rvx * rvx + rvy * rvy < 0.0064) {
+              addBond(i, j, Math.max(dist, 0.9), ET0 * 0.5 * (0.7 + 0.6 * Math.random()));
+            }
+          }
+        }
+      }
+    }
+    for (let q = 0; q < nDef; q++) processDeform(defQ[q * 2], defQ[q * 2 + 1]);
+    // integrate (semi-implicit drag)
+    for (let i = 0; i < N; i++) {
+      if (!alive[i] || kind[i]) continue;
+      setMass(i);
+      const im = invm[i];
+      const ax = (fx[i] + tx[i]) * im - FCOR * vy[i];
+      const ay = (fy[i] + ty[i]) * im + FCOR * vx[i];
+      const nvx = vx[i] + dt * ax, nvy = vy[i] + dt * ay;
+      const sp = Math.sqrt(nvx * nvx + nvy * nvy);
+      const den = 1 + dt * (CW * sp + CL) * im;
+      vx[i] = nvx / den; vy[i] = nvy / den;
+      x[i] += dt * vx[i]; y[i] += dt * vy[i];
+      if (x[i] < 0.5) { x[i] = 0.5; vx[i] = 0; } else if (x[i] > Wc - 0.5) { x[i] = Wc - 0.5; vx[i] = 0; }
+      if (y[i] < 0.5) { y[i] = 0.5; vy[i] = 0; } else if (y[i] > Hc - 0.5) { y[i] = Hc - 0.5; vy[i] = 0; }
+    }
+  }
+
+  // ---------- thermodynamics, new ice, rubble ----------
+  function thermo(dtF) {
+    const growth = 2 * STEFAN * Math.max(0, -P.T - 1.8) * dtF;
+    for (let p = 0; p < N; p++) {
+      if (!alive[p] || kind[p]) continue;
+      h[p] = Math.sqrt(h[p] * h[p] + growth / (1 + h[p] * 0.6));
+    }
+    dmin.fill(9);
+    for (let p = 0; p < N; p++) {
+      if (!alive[p] || kind[p]) continue;
+      const cx = x[p] | 0, cy = y[p] | 0;
+      for (let gy = cy - 1; gy <= cy + 1; gy++) { if (gy < 0 || gy >= Hc) continue;
+        for (let gx = cx - 1; gx <= cx + 1; gx++) { if (gx < 0 || gx >= Wc) continue;
+          const dx = gx + 0.5 - x[p], dy = gy + 0.5 - y[p], d = Math.sqrt(dx * dx + dy * dy), c = gy * Wc + gx;
+          if (d < dmin[c]) dmin[c] = d; } }
+    }
+    let spawned = 0;
+    for (let c = 0; c < NC; c++) {
+      if (land[c]) continue;
+      if (dmin[c] < 0.3) { nil[c] = 0; continue; }
+      nil[c] = Math.sqrt(nil[c] * nil[c] + growth);
+      if (nil[c] >= NIL_SPAWN && dmin[c] > 0.85 && spawned < 400) {
+        const gx = c % Wc, gy = (c / Wc) | 0;
+        let nearLand = false;
+        for (let dy = -1; dy <= 1 && !nearLand; dy++) for (let dx = -1; dx <= 1; dx++) if (dx | dy) { if (isLandCell(gx + dx, gy + dy)) { const ddx = dx, ddy = dy; if (ddx * ddx + ddy * ddy < 1.1) { nearLand = true; break; } } }
+        const p = newParticle(); if (p < 0) continue;
+        x[p] = gx + 0.5 + (Math.random() - 0.5) * 0.1; y[p] = gy + 0.5 + (Math.random() - 0.5) * 0.1;
+        vx[p] = vy[p] = 0; alive[p] = 1; kind[p] = 0; h[p] = nil[c]; r[p] = 0; my[p] = 0; raft[p] = 0;
+        cj[p] = 0.985 + 0.03 * Math.random(); evT[p] = -1e9; adjN[p] = 0; setMass(p);
+        forNeighbors(x[p], y[p], 1.3, (j, d2) => { if (j !== p && alive[j]) addBond(p, j, Math.max(Math.sqrt(d2), 0.9), 0.07 * (0.7 + 0.6 * Math.random())); });
+        nil[c] = 0; dmin[c] = 0; spawned++;
+      }
+    }
+  }
+  function relaxRubble() {
+    const DELTA = 5;
+    for (let i = 0; i < N; i++) {
+      if (!alive[i] || kind[i] || r[i] < 0.2) continue;
+      forNeighbors(x[i], y[i], 1.2, (j) => {
+        if (j === i || kind[j] || !alive[j]) return;
+        const Hi = h[i] + r[i], Hj = h[j] + r[j], d = Hi - Hj - DELTA;
+        if (d > 0) { const q = Math.min(r[i], 0.15 * d); r[i] -= q; r[j] += q; setMass(i); setMass(j); }
+      });
+    }
+  }
+
+  function frame(nsub) {
+    computeForcing();
+    for (let k = 0; k < nsub; k++) { substep(DT); stats.time += DT; }
+    const dtF = nsub * DT;
+    thermo(dtF); relaxRubble(); updateStorm(dtF);
+  }
+
+  // ---------- tools ----------
+  function cut(ax, ay, bx, by) {
+    const ddx = bx - ax, ddy = by - ay, l2 = ddx * ddx + ddy * ddy || 1e-9;
+    let n = 0;
+    for (let b = 0; b < B; b++) {
+      if (!balive[b]) continue;
+      const i = bi[b], j = bj[b];
+      const mx = (x[i] + x[j]) / 2, my_ = (y[i] + y[j]) / 2;
+      let t = ((mx - ax) * ddx + (my_ - ay) * ddy) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const qx = ax + t * ddx - mx, qy = ay + t * ddy - my_;
+      if (qx * qx + qy * qy < 0.55) {
+        breakBond(b); n++; stats.breaks++;
+        evT[i] = stats.time; evType[i] = 1; evT[j] = stats.time; evType[j] = 1;
+      }
+    }
+    return n;
+  }
+  function probe(px, py) {
+    const cx = px | 0, cy = py | 0;
+    if (isLandCell(cx, cy)) return { type: 'land' };
+    let best = -1, bd = 0.49;
+    forNeighbors(px, py, 0.7, (j, d2) => { if (kind[j] === 0 && d2 < bd) { bd = d2; best = j; } });
+    if (best < 0) return { type: 'water', nil: nil[cy * Wc + cx] };
+    return { type: 'ice', h: h[best], r: r[best], my: my[best], raft: raft[best], speed: Math.hypot(vx[best], vy[best]), bonds: adjN[best] };
+  }
+  function summary() {
+    let n = 0, vol = 0, ridged = 0, rafted = 0, thin = 0;
+    for (let p = 0; p < N; p++) {
+      if (!alive[p] || kind[p]) continue;
+      n++; vol += h[p] + r[p];
+      if (r[p] > 0.5) ridged++; if (raft[p] > 0) rafted++; if (h[p] < 0.3 && r[p] < 0.05) thin++;
+    }
+    let bonds = 0; for (let b = 0; b < B; b++) if (balive[b]) bonds++;
+    return { n, meanH: n ? vol / n : 0, vol: vol * 0.866 / 1000, ridged: n ? ridged / n : 0, rafted: n ? rafted / n : 0, thin: n ? thin / n : 0, bonds };
+  }
+
+  // ---------- rendering ----------
+  let RW = 0, RH = 0, S = 1, zb, ib, zf, thinH, landPix, landCol, pr, pg, pb, nilPix;
+  const GW = Wc * 2 + 1, GH = Hc * 2 + 1, sailA = new Float32Array(GW * GH), sailW = new Float32Array(GW * GH), thA = new Float32Array(GW * GH), thW = new Float32Array(GW * GH);
+  function hex(c) { return [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]; }
+  function ramp(stops) { return stops.map(([v, c]) => [v, hex(c)]); }
+  function sampleRamp(R, v, out) {
+    if (v <= R[0][0]) { out[0] = R[0][1][0]; out[1] = R[0][1][1]; out[2] = R[0][1][2]; return; }
+    for (let k = 1; k < R.length; k++) {
+      if (v <= R[k][0]) {
+        const t = (v - R[k - 1][0]) / (R[k][0] - R[k - 1][0]), a = R[k - 1][1], b = R[k][1];
+        out[0] = a[0] + (b[0] - a[0]) * t; out[1] = a[1] + (b[1] - a[1]) * t; out[2] = a[2] + (b[2] - a[2]) * t; return;
+      }
+    }
+    const l = R[R.length - 1][1]; out[0] = l[0]; out[1] = l[1]; out[2] = l[2];
+  }
+  const NAT = ramp([[0, '#24323c'], [0.1, '#4b5a65'], [0.16, '#77858f'], [0.3, '#a6b3bc'], [0.7, '#cfd9e0'], [1.2, '#e3eaef'], [3, '#f0f4f7']]);
+  const THK = ramp([[0, '#13234a'], [0.1, '#1f4a8c'], [0.3, '#2683a6'], [1, '#33b08a'], [2, '#9fd35a'], [4, '#f2cd4c'], [8, '#f28a38'], [15, '#d9473a']]);
+  const WATER = hex('#08141d'), NILC = hex('#25343e'), GREASE = hex('#0e1d27');
+  const DEF_LEAD = hex('#41b8ff'), DEF_RAFT = hex('#d06cff'), DEF_RIDGE = hex('#ff8c42');
+
+  function setupRender(W, H) {
+    RW = W; RH = H; S = W / Wc;
+    zb = new Float32Array(W * H); ib = new Int32Array(W * H); zf = new Float32Array(W * H); thinH = new Float32Array(W * H);
+    landPix = new Uint8Array(W * H); landCol = new Uint32Array(W * H);
+    nilPix = null;
+    const lv = new Float32Array(W * H);
+    for (let py = 0; py < H; py++) for (let px = 0; px < W; px++) {
+      const fx_ = (px + 0.5) / S - 0.5, fy_ = (py + 0.5) / S - 0.5;
+      const ix = Math.floor(fx_), iy = Math.floor(fy_), tx_ = fx_ - ix, ty_ = fy_ - iy;
+      const L = (a, b) => isLandCell(a, b) ? 1 : 0;
+      let v = L(ix, iy) * (1 - tx_) * (1 - ty_) + L(ix + 1, iy) * tx_ * (1 - ty_) + L(ix, iy + 1) * (1 - tx_) * ty_ + L(ix + 1, iy + 1) * tx_ * ty_;
+      v += 0.18 * (fbm(px / S * 0.9, py / S * 0.9, seed + 77, 2) - 0.5);
+      lv[py * W + px] = v;
+    }
+    const hgt = (px, py) => fbm(px / S * 0.09, py / S * 0.09, seed + 50, 4);
+    for (let py = 0; py < H; py++) for (let px = 0; px < W; px++) {
+      const i = py * W + px, v = lv[i];
+      if (v <= 0.5) continue;
+      landPix[i] = 1;
+      const e = hgt(px, py), ex = hgt(px + 1, py) - hgt(px - 1, py), ey = hgt(px, py + 1) - hgt(px, py - 1);
+      let sh = 1 + (ex + ey) * S * 2.2; sh = sh < 0.6 ? 0.6 : sh > 1.35 ? 1.35 : sh;
+      const snow = Math.min(1, Math.max(0, (e - 0.42) * 3.2));
+      let R_ = 70 + (128 - 70) * snow, G_ = 66 + (126 - 66) * snow, B_ = 60 + (124 - 60) * snow;
+      if (v < 0.58) { R_ *= 0.72; G_ *= 0.72; B_ *= 0.72; }
+      R_ *= sh; G_ *= sh; B_ *= sh * 1.02;
+      landCol[i] = (255 << 24) | (Math.min(255, B_) << 16) | (Math.min(255, G_) << 8) | Math.min(255, R_);
+    }
+  }
+
+  const col = [0, 0, 0];
+  function render(out, view, simTime) {
+    const W = RW, H = RH;
+    if (!pr || pr.length !== cap) { pr = new Float32Array(cap); pg = new Float32Array(cap); pb = new Float32Array(cap); }
+    for (let p = 0; p < N; p++) {
+      if (!alive[p] || kind[p]) continue;
+      const Ht = h[p] + r[p];
+      if (view === 'thickness') { sampleRamp(THK, Ht, col); }
+      else if (view === 'deform') {
+        const g = 48 + Math.min(1, Ht / 3) * 52; col[0] = g; col[1] = g + 6; col[2] = g + 12;
+        let c = null, a = 0;
+        if (r[p] > 0.5) { c = DEF_RIDGE; a = 0.28; } else if (raft[p] > 0) { c = DEF_RAFT; a = 0.28; }
+        const age = simTime - evT[p];
+        if (age < 36) {
+          const ca = evType[p] === 1 ? DEF_LEAD : evType[p] === 2 ? DEF_RAFT : DEF_RIDGE;
+          const aa = 0.95 * (1 - age / 36);
+          if (aa > a) { a = aa; c = ca; }
+        }
+        if (c) { col[0] += (c[0] - col[0]) * a; col[1] += (c[1] - col[1]) * a; col[2] += (c[2] - col[2]) * a; }
+      } else {
+        sampleRamp(NAT, Ht, col);
+        if (my[p]) { col[0] *= 0.975; col[1] *= 0.99; col[2] = Math.min(255, col[2] * 1.015); }
+      }
+      const j = view === 'deform' ? 1 : cj[p];
+      pr[p] = col[0] * j; pg[p] = col[1] * j; pb[p] = col[2] * j;
+    }
+    // smooth sail-height field (2 nodes per km) so ridges read as continuous crests
+    sailA.fill(0); sailW.fill(0); thA.fill(0); thW.fill(0);
+    for (let p = 0; p < N; p++) {
+      if (!alive[p] || kind[p]) continue;
+      const s = r[p] > 0.9 ? 0.9 * Math.sqrt(r[p] - 0.9) : 0;
+      const Ht = h[p] + r[p], thin = Ht < 0.6;
+      const gx0 = Math.round(x[p] * 2), gy0 = Math.round(y[p] * 2), rad = thin ? 2 : 1;
+      for (let gy = gy0 - rad; gy <= gy0 + rad; gy++) { if (gy < 0 || gy >= GH) continue;
+        for (let gx = gx0 - rad; gx <= gx0 + rad; gx++) { if (gx < 0 || gx >= GW) continue;
+          const dx = gx * 0.5 - x[p], dy = gy * 0.5 - y[p], d2 = dx * dx + dy * dy;
+          const c = gy * GW + gx;
+          if (d2 < 0.6) { const w = Math.exp(-d2 * 3.2); sailA[c] += s * w; sailW[c] += w; }
+          if (thin) { const w = Math.exp(-d2 * 1.3); thA[c] += Ht * w; thW[c] += w; } } }
+    }
+    for (let c = 0; c < sailA.length; c++) { sailA[c] = sailW[c] > 0.05 ? sailA[c] / sailW[c] : 0; thA[c] = thW[c] > 0.02 ? thA[c] / thW[c] : -1; }
+    const natural = view !== 'thickness' && view !== 'deform';
+    zb.fill(-1); ib.fill(-1);
+    const R = 0.74 * S;
+    for (let p = 0; p < N; p++) {
+      if (!alive[p] || kind[p]) continue;
+      const cxp = x[p] * S, cyp = y[p] * S;
+      const Rp = r[p] > 0.3 ? R * 1.12 : R, R2 = Rp * Rp;
+      const z0 = 0.05 + 0.6 * Math.min(h[p], 0.6);
+      const x0 = Math.max(0, Math.floor(cxp - Rp)), x1 = Math.min(W - 1, Math.ceil(cxp + Rp));
+      const y0 = Math.max(0, Math.floor(cyp - Rp)), y1 = Math.min(H - 1, Math.ceil(cyp + Rp));
+      for (let py = y0; py <= y1; py++) {
+        const dy = py + 0.5 - cyp, row = py * W;
+        for (let px = x0; px <= x1; px++) {
+          const dx = px + 0.5 - cxp, d2 = dx * dx + dy * dy;
+          if (d2 > R2) continue;
+          const z = z0;
+          const k = row + px;
+          if (z > zb[k]) { zb[k] = z; ib[k] = p; }
+        }
+      }
+    }
+    const inv2 = 2 / S;
+    for (let py = 0; py < H; py++) {
+      const gyf = (py + 0.5) * inv2; let gy = gyf | 0; const ty_ = gyf - gy; if (gy > GH - 2) gy = GH - 2;
+      for (let px = 0; px < W; px++) {
+        const k = py * W + px, p = ib[k];
+        if (p < 0) { zf[k] = 0; continue; }
+        const gxf = (px + 0.5) * inv2; let gx = gxf | 0; const tx_ = gxf - gx; const c = gy * GW + (gx > GW - 2 ? GW - 2 : gx);
+        thinH[k] = -1;
+        if (natural && h[p] + r[p] < 0.6) {
+          let a = 0, ww = 0, v;
+          v = thA[c]; if (v >= 0) { const q = (1 - tx_) * (1 - ty_); a += v * q; ww += q; }
+          v = thA[c + 1]; if (v >= 0) { const q = tx_ * (1 - ty_); a += v * q; ww += q; }
+          v = thA[c + GW]; if (v >= 0) { const q = (1 - tx_) * ty_; a += v * q; ww += q; }
+          v = thA[c + GW + 1]; if (v >= 0) { const q = tx_ * ty_; a += v * q; ww += q; }
+          if (ww > 0) thinH[k] = a / ww;
+        }
+        const sl = sailA[c] * (1 - tx_) * (1 - ty_) + sailA[c + 1] * tx_ * (1 - ty_) + sailA[c + GW] * (1 - tx_) * ty_ + sailA[c + GW + 1] * tx_ * ty_;
+        let z = zb[k] + sl;
+        if (sl > 0.15) { const ox = Math.floor((px - x[p] * S + 40) / 2.6), oy = Math.floor((py - y[p] * S + 40) / 2.6); z += (hash2(ox, oy, p) - 0.5) * 0.5 * sl; }
+        zf[k] = z;
+      }
+    }
+    const ZEX = 3.2 * S / 8;
+    const SO = Math.max(2, Math.round(S * 0.35)), SOFF = SO * (W + 1), TANE = 0.42;
+    let sea = 0, open = 0;
+    const thick = view === 'thickness';
+    for (let py = 0; py < H; py++) {
+      for (let px = 0; px < W; px++) {
+        const k = py * W + px;
+        if (landPix[k]) { out[k] = landCol[k]; continue; }
+        sea++;
+        const p = ib[k];
+        if (p < 0) {
+          const fx_ = (px + 0.5) / S - 0.5, fy_ = (py + 0.5) / S - 0.5;
+          let ix = Math.floor(fx_), iy = Math.floor(fy_); const tx_ = fx_ - ix, ty_ = fy_ - iy;
+          if (ix < 0) ix = 0; if (iy < 0) iy = 0; if (ix > Wc - 2) ix = Wc - 2; if (iy > Hc - 2) iy = Hc - 2;
+          const c0 = iy * Wc + ix;
+          let n = nil[c0] * (1 - tx_) * (1 - ty_) + nil[c0 + 1] * tx_ * (1 - ty_) + nil[c0 + Wc] * (1 - tx_) * ty_ + nil[c0 + Wc + 1] * tx_ * ty_;
+          let R_, G_, B_;
+          if (thick) { const t = Math.min(1, n / NIL_SPAWN); R_ = 5 + 14 * t; G_ = 8 + 27 * t; B_ = 14 + 60 * t; }
+          else if (n < 0.012) { const t = n / 0.012; R_ = WATER[0] + (GREASE[0] - WATER[0]) * t; G_ = WATER[1] + (GREASE[1] - WATER[1]) * t; B_ = WATER[2] + (GREASE[2] - WATER[2]) * t; }
+          else { const t = Math.min(1, (n - 0.012) / (NIL_SPAWN - 0.012)); R_ = GREASE[0] + (NILC[0] - GREASE[0]) * t; G_ = GREASE[1] + (NILC[1] - GREASE[1]) * t; B_ = GREASE[2] + (NILC[2] - GREASE[2]) * t; }
+          if (natural) {
+            const gxf = (px + 0.5) * inv2, gyf = (py + 0.5) * inv2; let gx = gxf | 0, gy = gyf | 0;
+            if (gx > GW - 2) gx = GW - 2; if (gy > GH - 2) gy = GH - 2;
+            const ttx = gxf - gx, tty = gyf - gy, c = gy * GW + gx;
+            let a = 0, ww = 0, v;
+            v = thA[c]; if (v >= 0) { const q = (1 - ttx) * (1 - tty); a += v * q; ww += q; }
+            v = thA[c + 1]; if (v >= 0) { const q = ttx * (1 - tty); a += v * q; ww += q; }
+            v = thA[c + GW]; if (v >= 0) { const q = (1 - ttx) * tty; a += v * q; ww += q; }
+            v = thA[c + GW + 1]; if (v >= 0) { const q = ttx * tty; a += v * q; ww += q; }
+            if (ww > 0.05) {
+              sampleRamp(NAT, a / ww, col); const f = Math.min(1, ww * 1.6) * 0.93;
+              R_ += (col[0] * 0.9 - R_) * f; G_ += (col[1] * 0.9 - G_) * f; B_ += (col[2] * 0.92 - B_) * f;
+              if (f > 0.4) n = 1;
+            }
+          }
+          if (n < 0.012) open++;
+          out[k] = (255 << 24) | ((B_ | 0) << 16) | ((G_ | 0) << 8) | (R_ | 0);
+          continue;
+        }
+        const z = zf[k];
+        const zl = px > 0 ? zf[k - 1] : z, zr = px < W - 1 ? zf[k + 1] : z;
+        const zu = py > 0 ? zf[k - W] : z, zd = py < H - 1 ? zf[k + W] : z;
+        const gx = (zr - zl) * ZEX * 0.5, gy = (zd - zu) * ZEX * 0.5;
+        let sh = 1 + 0.42 * (gx + gy);
+        if (sh < 0.5) sh = 0.5; else if (sh > 1.22) sh = 1.22;
+        if (thinH[k] >= 0) sh = 1 + (sh - 1) * 0.12;
+        else for (let s = 1; s <= 3; s++) {
+          const q = k - s * SOFF; if (q < 0) break;
+          if ((zf[q] - z) * ZEX > s * SO * 1.414 * TANE) { sh *= 0.74; break; }
+        }
+        let R_, G_, B_;
+        if (thinH[k] >= 0) { sampleRamp(NAT, thinH[k], col); R_ = col[0]; G_ = col[1]; B_ = col[2]; }
+        else { R_ = pr[p]; G_ = pg[p]; B_ = pb[p]; }
+        if (sh < 1) { R_ *= sh * 0.94; G_ *= sh * 0.98; B_ *= sh * 1.05; }
+        else { R_ *= sh; G_ *= sh; B_ *= sh; }
+        if (R_ > 255) R_ = 255; if (G_ > 255) G_ = 255; if (B_ > 255) B_ = 255;
+        out[k] = (255 << 24) | ((B_ | 0) << 16) | ((G_ | 0) << 8) | (R_ | 0);
+      }
+    }
+    return { openFrac: sea ? open / sea : 0 };
+  }
+
+  return { P, brush, stats, reset, frame, cut, probe, summary, windAt, setupRender, render,
+    get Wc() { return Wc; }, get Hc() { return Hc; }, get seed() { return seed; }, placeStorm };
+}
+if (typeof module !== 'undefined') module.exports = { createSim };
+
+</script>
+<script>
+(() => {
+  const Wc = 128, Hc = 80;
+  const sim = createSim(Wc, Hc);
+  sim.reset(true);
+  const P = sim.P;
+  const $ = (id) => document.getElementById(id);
+  const cv = $('cv'), ctx = cv.getContext('2d'), frameEl = $('frame'), stage = $('stage');
+  const ST = { playing: true, speed: 1, view: 'natural', arrows: true, tool: 'push', scen: 'onshore', dial: 90, dirty: true };
+  const SUB = { 0.5: 3, 1: 5, 2: 10, 4: 20 };
+  let img, buf32, W = 0, H = 0, SP = 1, lastRes = { openFrac: 0 };
+
+  // ---------- scenarios ----------
+  const SCEN = {
+    onshore:  { label: 'Onshore gale', desc: 'Pack driven onto the west coast', mode: 'uniform', dial: 90, U: 17, T: -25 },
+    offshore: { label: 'Offshore wind', desc: 'Flaw lead and coastal polynya', mode: 'uniform', dial: 270, U: 14, T: -28 },
+    cyclone:  { label: 'Polar low', desc: 'A storm crosses the basin', mode: 'cyclone', dial: 80, U: 21, T: -22 },
+    shear:    { label: 'Coastal shear', desc: 'Pack slides past fast ice', mode: 'uniform', dial: 190, U: 15, T: -25 },
+    calm:     { label: 'Calm freeze-up', desc: 'Leads skin over, floes weld', mode: 'uniform', dial: 315, U: 3, T: -35 },
+  };
+  const scenEl = $('scen');
+  for (const k in SCEN) {
+    const b = document.createElement('button'); b.dataset.v = k;
+    b.innerHTML = `<b>${SCEN[k].label}</b><span>${SCEN[k].desc}</span>`;
+    b.onclick = () => applyScenario(k);
+    scenEl.appendChild(b);
+  }
+  function applyScenario(k) {
+    const s = SCEN[k]; ST.scen = k;
+    setMode(s.mode, true); ST.dial = s.dial; $('u').value = s.U; $('t').value = s.T;
+    syncWind(); syncConditions();
+    if (s.mode === 'cyclone') sim.placeStorm();
+    markScen();
+  }
+  function markScen() { for (const b of scenEl.children) b.classList.toggle('on', b.dataset.v === ST.scen); }
+  function custom() { ST.scen = null; markScen(); }
+
+  // ---------- wind dial ----------
+  const COMP = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+  const compass = (d) => COMP[Math.round(((d % 360) + 360) % 360 / 22.5) % 16];
+  const dial = $('dial');
+  function drawDial() {
+    const cyc = P.mode === 'cyclone';
+    const toBear = cyc ? ST.dial : ST.dial + 180;
+    const a = toBear * Math.PI / 180, vx = Math.sin(a), vy = -Math.cos(a);
+    let s = `<circle r="54" fill="#0a1118" stroke="#283847"/>`;
+    for (let i = 0; i < 16; i++) {
+      const t = i * Math.PI / 8, r0 = i % 4 === 0 ? 44 : 48;
+      s += `<line x1="${Math.sin(t) * r0}" y1="${-Math.cos(t) * r0}" x2="${Math.sin(t) * 53}" y2="${-Math.cos(t) * 53}" stroke="#3a4e60" stroke-width="${i % 4 === 0 ? 1.6 : 1}"/>`;
+    }
+    [['N', 0, -35], ['E', 35, 0], ['S', 0, 35], ['W', -35, 0]].forEach(([l, x, y]) => s += `<text x="${x}" y="${y + 4}" text-anchor="middle" font-size="10" font-family="IBM Plex Mono" fill="${l === 'N' ? '#c7ecff' : '#6f8293'}">${l}</text>`);
+    const L = 28, tx = vx * L, ty = vy * L, bx = -vx * L, by = -vy * L, px = -vy, py = vx;
+    s += `<line x1="${bx}" y1="${by}" x2="${tx - vx * 8}" y2="${ty - vy * 8}" stroke="#8fd3ff" stroke-width="3" stroke-linecap="round"/>`;
+    s += `<polygon points="${tx},${ty} ${tx - vx * 12 + px * 6},${ty - vy * 12 + py * 6} ${tx - vx * 12 - px * 6},${ty - vy * 12 - py * 6}" fill="#8fd3ff"/>`;
+    if (!cyc) s += `<circle cx="${bx}" cy="${by}" r="5" fill="#0a1118" stroke="#8fd3ff" stroke-width="2"/>`;
+    else s += `<text x="0" y="5" text-anchor="middle" font-size="13" font-weight="600" font-family="IBM Plex Sans" fill="#ffb27a">L</text>`;
+    dial.innerHTML = s;
+  }
+  function dialFromEvent(e) {
+    const r = dial.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+    let b = Math.atan2(dx, -dy) * 180 / Math.PI; if (b < 0) b += 360;
+    ST.dial = Math.round(b / 5) * 5 % 360; custom(); syncWind();
+  }
+  dial.addEventListener('pointerdown', (e) => { dial.setPointerCapture(e.pointerId); dialFromEvent(e); });
+  dial.addEventListener('pointermove', (e) => { if (dial.hasPointerCapture(e.pointerId)) dialFromEvent(e); });
+  dial.addEventListener('keydown', (e) => {});
+
+  function syncWind() {
+    const cyc = P.mode === 'cyclone';
+    const toBear = (cyc ? ST.dial : ST.dial + 180) * Math.PI / 180;
+    P.windTo = Math.atan2(-Math.cos(toBear), Math.sin(toBear));
+    P.U = +$('u').value;
+    $('uOut').textContent = `${P.U.toFixed(P.U % 1 ? 1 : 0)} m/s`;
+    $('windbig').textContent = cyc ? `heading ${compass(ST.dial)}` : (P.U < 0.5 ? 'calm' : `from ${compass(ST.dial)}`);
+    $('windhint').textContent = cyc ? 'A polar low with peak winds at the speed set here. Drag the dial to steer its track.' : 'Drag the dial to set where the wind comes from.';
+    $('u').previousElementSibling.firstChild.textContent = cyc ? 'Peak wind ' : 'Speed ';
+    drawDial();
+  }
+  function setMode(m, quiet) {
+    P.mode = m;
+    for (const b of $('mode').children) b.classList.toggle('on', b.dataset.v === m);
+    if (m === 'cyclone') sim.placeStorm();
+    if (!quiet) { custom(); syncWind(); }
+  }
+  segment('mode', (v) => setMode(v));
+  $('u').addEventListener('input', () => { custom(); syncWind(); });
+
+  // ---------- conditions ----------
+  function syncConditions() {
+    P.T = +$('t').value; P.strength = +$('s').value; P.hraft = +$('rf').value;
+    $('tOut').textContent = `${P.T < 0 ? '−' : ''}${Math.abs(P.T)} °C`;
+    $('sOut').textContent = `${P.strength.toFixed(2).replace(/0$/, '')}×`;
+    $('rOut').textContent = `${P.hraft.toFixed(2)} m`;
+  }
+  ['t', 's', 'rf'].forEach((id) => $(id).addEventListener('input', () => { if (id === 't') custom(); syncConditions(); }));
+
+  // ---------- generic segmented controls ----------
+  function segment(id, cb) {
+    const el = $(id);
+    el.addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      for (const c of el.children) c.classList.toggle('on', c === b);
+      cb(b.dataset.v);
+    });
+  }
+  segment('speed', (v) => { ST.speed = +v; });
+  segment('view', (v) => { ST.view = v; buildLegend(); ST.dirty = true; });
+  const TOOLHINT = {
+    push: 'Drag across the ice to shove it. Push it into a coast to build ridges; hold still to pin it like a grounded berg.',
+    cut: 'Drag a line to snap the bonds along it, like an icebreaker track. The wind then decides whether it opens or closes.',
+    inspect: 'Hover (or tap) to read thickness, ice type and drift speed.',
+  };
+  segment('tool', (v) => { ST.tool = v; $('toolhint').textContent = TOOLHINT[v]; cv.style.cursor = v === 'inspect' ? 'help' : 'crosshair'; });
+  $('arrows').addEventListener('change', (e) => { ST.arrows = e.target.checked; ST.dirty = true; });
+
+  function setPlaying(p) {
+    ST.playing = p; $('play').textContent = p ? '❚❚ Pause' : '▶ Play'; $('paused').style.display = p ? 'none' : 'block'; ST.dirty = true;
+  }
+  $('play').onclick = () => setPlaying(!ST.playing);
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space' && !/INPUT|BUTTON|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); setPlaying(!ST.playing); }
+  });
+  $('reset').onclick = () => { sim.reset(false); ST.dirty = true; updateStats(); };
+  $('newmap').onclick = () => { sim.reset(true); resize(true); updateStats(); };
+
+  // ---------- legend ----------
+  function buildLegend() {
+    const L = $('legend');
+    if (ST.view === 'natural') {
+      const items = [['#08141d', 'Open water'], ['#3a4853', 'Nilas < 10 cm'], ['#93a1ab', 'Young ice 10–30 cm'], ['#e3eaef', 'First-year / multi-year'],
+        ['linear-gradient(135deg,#ffffff 0 45%,#7f93a6 55% 100%)', 'Pressure ridge'], ['#57534b', 'Land']];
+      L.innerHTML = items.map(([c, t]) => `<span class="sw"><i style="background:${c}"></i>${t}</span>`).join('');
+    } else if (ST.view === 'thickness') {
+      const st = [['#13234a', '0'], ['#1f4a8c', '0.1'], ['#2683a6', '0.3'], ['#33b08a', '1'], ['#9fd35a', '2'], ['#f2cd4c', '4'], ['#f28a38', '8'], ['#d9473a', '15 m']];
+      L.innerHTML = `<span class="sw" style="margin-right:4px">Total ice thickness</span><div class="bar"><div class="grad" style="background:linear-gradient(90deg,${st.map((s) => s[0]).join(',')})"></div><div class="ticks">${st.map((s) => `<span>${s[1]}</span>`).join('')}</div></div>`;
+    } else {
+      L.innerHTML = [['var(--lead)', 'Fracture / lead opening'], ['var(--raft)', 'Rafting'], ['var(--ridge)', 'Ridging']]
+        .map(([c, t]) => `<span class="sw"><i style="background:${c}"></i>${t}</span>`).join('') + '<span class="sw" style="color:var(--dim)">bright = last 36 h · faint = older</span>';
+    }
+  }
+
+  // ---------- sizing ----------
+  let resizeTimer = 0;
+  function resize(force) {
+    const r = stage.getBoundingClientRect(), leg = $('legend').getBoundingClientRect().height;
+    const mob = innerWidth <= 900, availW = (mob ? document.documentElement.clientWidth : r.width) - (mob ? 16 : 36), availH = mob ? innerHeight * 0.75 : r.height - leg - 40;
+    const sc = Math.max(1, Math.min(availW / Wc, availH / Hc));
+    const cssW = Math.floor(Wc * sc), cssH = Math.floor(Hc * sc);
+    frameEl.style.width = cssW + 'px'; frameEl.style.height = cssH + 'px';
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    let nW = Math.round(cssW * dpr); if (nW > 1152) nW = 1152;
+    const s = Math.max(3, nW / Wc); nW = Math.round(s * Wc); const nH = Math.round(s * Hc);
+    if (nW !== W || nH !== H || force) {
+      W = nW; H = nH; SP = W / Wc; cv.width = W; cv.height = H;
+      img = ctx.createImageData(W, H); buf32 = new Uint32Array(img.data.buffer);
+      sim.setupRender(W, H);
+    }
+    ST.dirty = true;
+  }
+  window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => resize(false), 120); });
+
+  // ---------- pointer tools ----------
+  const ptr = { down: false, x: 0, y: 0, lx: 0, ly: 0, lt: 0, moved: false, inside: false, cx: 0, cy: 0, trail: [] };
+  function toWorld(e) { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * Wc, (e.clientY - r.top) / r.height * Hc]; }
+  cv.addEventListener('pointerdown', (e) => {
+    cv.setPointerCapture(e.pointerId);
+    const [wx, wy] = toWorld(e); ptr.down = true; ptr.x = ptr.lx = wx; ptr.y = ptr.ly = wy; ptr.lt = performance.now();
+    if (ST.tool === 'push') { sim.brush.active = true; sim.brush.x = wx; sim.brush.y = wy; sim.brush.vx = sim.brush.vy = 0; }
+    if (ST.tool === 'cut') ptr.trail = [[wx, wy, performance.now()]];
+    showProbe(e);
+  });
+  cv.addEventListener('pointermove', (e) => {
+    const [wx, wy] = toWorld(e); ptr.inside = true;
+    if (ptr.down) {
+      const now = performance.now(), dtr = Math.max(1, now - ptr.lt) / 1000;
+      if (ST.tool === 'push') {
+        const hps = SUB[ST.speed] * 0.01 * 60;
+        let vx = (wx - ptr.lx) / (dtr * hps), vy = (wy - ptr.ly) / (dtr * hps);
+        const m = Math.hypot(vx, vy), cap = 3; if (m > cap) { vx *= cap / m; vy *= cap / m; }
+        sim.brush.vx = sim.brush.vx * 0.5 + vx * 0.5; sim.brush.vy = sim.brush.vy * 0.5 + vy * 0.5;
+        sim.brush.x = wx; sim.brush.y = wy; ptr.moved = true;
+      } else if (ST.tool === 'cut') {
+        sim.cut(ptr.lx, ptr.ly, wx, wy); ptr.trail.push([wx, wy, now]); ST.dirty = true;
+      }
+      ptr.lx = wx; ptr.ly = wy; ptr.lt = now;
+    }
+    ptr.x = wx; ptr.y = wy;
+    showProbe(e);
+  });
+  const end = () => { ptr.down = false; sim.brush.active = false; };
+  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+  cv.addEventListener('pointerleave', () => { ptr.inside = false; $('probe').style.display = 'none'; ST.dirty = true; });
+
+  function showProbe(e) {
+    const pr = $('probe');
+    if (e.pointerType === 'touch' && ST.tool !== 'inspect') { pr.style.display = 'none'; return; }
+    ptr.cx = e.clientX; ptr.cy = e.clientY; renderProbe();
+  }
+  function renderProbe() {
+    const pr = $('probe'); if (!ptr.inside) return;
+    const q = sim.probe(ptr.x, ptr.y);
+    let html;
+    if (q.type === 'land') html = '<b>Land</b><span class="k">Coast and landfast anchor</span>';
+    else if (q.type === 'water') {
+      const n = q.nil * 100;
+      html = n < 1.2 ? '<b>Open water</b><span class="k">Freezing, frazil forming</span>' :
+        `<b>New ice (grease / nilas)</b><span class="k">thickness </span><span class="v">${n.toFixed(1)} cm</span>`;
+    } else {
+      let name;
+      if (q.r > 0.5) name = 'Pressure ridge';
+      else if (q.raft > 0) name = `Rafted ice · ${Math.min(q.raft + 1, 9)}${q.raft + 1 > 9 ? '+' : ''} layers`;
+      else if (q.h < 0.1) name = 'Nilas';
+      else if (q.h < 0.3) name = 'Young ice';
+      else if (q.my) name = 'Multi-year ice';
+      else name = 'First-year ice';
+      const sail = q.r > 0.4 ? 0.9 * Math.sqrt(q.r - 0.4) : 0;
+      html = `<b>${name}</b>`;
+      html += `<span class="k">level ice </span><span class="v">${q.h < 0.3 ? (q.h * 100).toFixed(0) + ' cm' : q.h.toFixed(2) + ' m'}</span><br>`;
+      if (q.r > 0.05) html += `<span class="k">ridge rubble </span><span class="v">${q.r.toFixed(1)} m</span><br>`;
+      if (sail > 0.1) html += `<span class="k">sail ≈ </span><span class="v">${sail.toFixed(1)} m</span><span class="k"> · keel ≈ </span><span class="v">${(sail * 4.5).toFixed(0)} m</span><br>`;
+      html += `<span class="k">drift </span><span class="v">${(q.speed / 3.6 * 100).toFixed(0)} cm/s</span><span class="k"> · bonds </span><span class="v">${q.bonds}</span>`;
+    }
+    pr.innerHTML = html; pr.style.display = 'block';
+    const fr = frameEl.getBoundingClientRect();
+    let lx = ptr.cx - fr.left + 16, ly = ptr.cy - fr.top + 16;
+    const pw = pr.offsetWidth, ph = pr.offsetHeight;
+    if (lx + pw > fr.width - 6) lx = ptr.cx - fr.left - pw - 16;
+    if (ly + ph > fr.height - 6) ly = ptr.cy - fr.top - ph - 16;
+    pr.style.left = lx + 'px'; pr.style.top = ly + 'px';
+  }
+
+  // ---------- overlay ----------
+  const wv = [0, 0];
+  function arrow(x0, y0, x1, y1, head) {
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+    const a = Math.atan2(y1 - y0, x1 - x0);
+    ctx.beginPath(); ctx.moveTo(x1, y1);
+    ctx.lineTo(x1 - head * Math.cos(a - 0.45), y1 - head * Math.sin(a - 0.45));
+    ctx.lineTo(x1 - head * Math.cos(a + 0.45), y1 - head * Math.sin(a + 0.45));
+    ctx.closePath(); ctx.fill();
+  }
+  function drawOverlay() {
+    const k = SP / 8;
+    if (ST.arrows && P.U > 0.4) {
+      const step = 10;
+      for (let gy = step / 2; gy < Hc; gy += step) for (let gx = step / 2; gx < Wc; gx += step) {
+        sim.windAt(gx, gy, wv);
+        const m = Math.hypot(wv[0], wv[1]); if (m < 0.6) continue;
+        const L = Math.min(m, 30) * 0.32 * SP, ux = wv[0] / m, uy = wv[1] / m;
+        const cx = gx * SP, cy = gy * SP, x0 = cx - ux * L / 2, y0 = cy - uy * L / 2, x1 = cx + ux * L / 2, y1 = cy + uy * L / 2;
+        ctx.lineWidth = 3.4 * k; ctx.strokeStyle = 'rgba(3,8,12,.35)'; ctx.fillStyle = 'rgba(3,8,12,.35)'; arrow(x0 + k, y0 + k, x1 + k, y1 + k, 8 * k);
+        ctx.lineWidth = 1.6 * k; ctx.strokeStyle = 'rgba(255,214,150,.9)'; ctx.fillStyle = 'rgba(255,214,150,.9)'; arrow(x0, y0, x1, y1, 7 * k);
+      }
+    }
+    if (P.mode === 'cyclone') {
+      const sx = P.stormX * SP, sy = P.stormY * SP;
+      if (sx > -20 && sy > -20 && sx < W + 20 && sy < H + 20) {
+        ctx.beginPath(); ctx.arc(sx, sy, 13 * k, 0, 6.283); ctx.fillStyle = 'rgba(10,14,20,.6)'; ctx.fill();
+        ctx.lineWidth = 2 * k; ctx.strokeStyle = '#ffb27a'; ctx.stroke();
+        ctx.fillStyle = '#ffb27a'; ctx.font = `600 ${15 * k}px IBM Plex Sans, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('L', sx, sy + 1 * k);
+      }
+    }
+    // scale bar + north arrow
+    const bx = 14 * k, by = H - 16 * k, len = 20 * SP;
+    ctx.fillStyle = 'rgba(4,8,12,.55)'; ctx.fillRect(bx - 6 * k, by - 18 * k, len + 12 * k, 26 * k);
+    ctx.fillStyle = '#e9f2f8'; ctx.fillRect(bx, by, len / 2, 3 * k); ctx.fillStyle = '#7b8c9a'; ctx.fillRect(bx + len / 2, by, len / 2, 3 * k);
+    ctx.font = `500 ${11 * k}px IBM Plex Mono, monospace`; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = '#e9f2f8';
+    ctx.fillText('20 km', bx, by - 5 * k);
+    const nx = W - 24 * k, ny = H - 34 * k;
+    ctx.fillStyle = 'rgba(4,8,12,.55)'; ctx.beginPath(); ctx.arc(nx, ny + 6 * k, 15 * k, 0, 6.283); ctx.fill();
+    ctx.fillStyle = '#e9f2f8'; ctx.beginPath(); ctx.moveTo(nx, ny - 6 * k); ctx.lineTo(nx + 5 * k, ny + 6 * k); ctx.lineTo(nx, ny + 3 * k); ctx.lineTo(nx - 5 * k, ny + 6 * k); ctx.closePath(); ctx.fill();
+    ctx.font = `600 ${9 * k}px IBM Plex Mono, monospace`; ctx.textAlign = 'center'; ctx.fillText('N', nx, ny + 16 * k);
+    // tool feedback
+    if (ptr.inside && ST.tool === 'push') {
+      ctx.beginPath(); ctx.arc(ptr.x * SP, ptr.y * SP, sim.brush.R * SP, 0, 6.283);
+      ctx.lineWidth = 1.5 * k; ctx.setLineDash([5 * k, 4 * k]); ctx.strokeStyle = ptr.down ? 'rgba(255,178,122,.95)' : 'rgba(232,246,255,.6)'; ctx.stroke(); ctx.setLineDash([]);
+    }
+    const now = performance.now();
+    if (ptr.trail.length > 1) {
+      ctx.lineCap = 'round';
+      for (let i = 1; i < ptr.trail.length; i++) {
+        const a = 1 - (now - ptr.trail[i][2]) / 900; if (a <= 0) continue;
+        ctx.beginPath(); ctx.moveTo(ptr.trail[i - 1][0] * SP, ptr.trail[i - 1][1] * SP); ctx.lineTo(ptr.trail[i][0] * SP, ptr.trail[i][1] * SP);
+        ctx.lineWidth = 2.5 * k; ctx.strokeStyle = `rgba(65,184,255,${a})`; ctx.stroke();
+      }
+      ctx.lineCap = 'butt';
+      while (ptr.trail.length && now - ptr.trail[0][2] > 900) ptr.trail.shift();
+      ST.dirty = true;
+    }
+  }
+
+  // ---------- readouts ----------
+  const fmt = (n) => n.toLocaleString('en-US');
+  function updateStats() {
+    const s = sim.summary(), t = sim.stats.time;
+    $('stOpen').innerHTML = `${(lastRes.openFrac * 100).toFixed(1)}<small> %</small>`;
+    $('stH').innerHTML = `${s.meanH.toFixed(2)}<small> m</small>`;
+    $('stRidged').innerHTML = `${(s.ridged * 100).toFixed(1)}<small> %</small>`;
+    $('stRafted').innerHTML = `${(s.rafted * 100).toFixed(1)}<small> %</small>`;
+    $('stBreaks').textContent = fmt(sim.stats.breaks);
+    $('stRafts').textContent = fmt(sim.stats.rafts);
+    $('stRidges').textContent = fmt(sim.stats.ridges);
+    $('stVol').innerHTML = `${s.vol.toFixed(2)}<small> km³</small>`;
+    const day = Math.floor(t / 24) + 1, hh = Math.floor(t % 24), mm = Math.floor((t * 60) % 60 / 10) * 10;
+    $('clock').textContent = `Day ${day} · ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+    const cyc = P.mode === 'cyclone';
+    $('windline').textContent = (cyc ? `Polar low · peak ${P.U.toFixed(0)} m/s · heading ${compass(ST.dial)}` : (P.U < 0.5 ? 'Calm' : `Wind ${P.U.toFixed(0)} m/s from ${compass(ST.dial)}`)) + ` · ${P.T} °C`;
+  }
+
+  // ---------- main loop ----------
+  let frameNo = 0;
+  function loop() {
+    requestAnimationFrame(loop);
+    if (!W) return;
+    if (ST.playing) {
+      if (sim.brush.active && !ptr.moved) { sim.brush.vx *= 0.8; sim.brush.vy *= 0.8; }
+      ptr.moved = false;
+      sim.frame(SUB[ST.speed]);
+      ST.dirty = true;
+    }
+    if (ST.dirty) {
+      lastRes = sim.render(buf32, ST.view, sim.stats.time);
+      ctx.putImageData(img, 0, 0);
+      drawOverlay();
+      ST.dirty = false;
+    }
+    if (++frameNo % 12 === 0) { updateStats(); if (ptr.inside && $('probe').style.display === 'block') renderProbe(); }
+  }
+
+  applyScenario('onshore');
+  syncConditions();
+  buildLegend();
+  resize(true);
+  updateStats();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
