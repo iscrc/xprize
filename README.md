@@ -6,3 +6,4 @@
 
 [Immunity](https://iscrc.github.io/xprize/immunity.html)
 
+[Alignment](https://iscrc.github.io/xprize/alignment.html)
