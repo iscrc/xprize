@@ -11,3 +11,6 @@
 [Sea Ice](https://iscrc.github.io/xprize/seaice.html)
 
 [Democracy](https://iscrc.github.io/xprize/democracy.html)
+
+[Boids](https://iscrc.github.io/xprize/boids.html)
+How to vide code boids (boids_simulation_specification_ai_prompt_template.md)
