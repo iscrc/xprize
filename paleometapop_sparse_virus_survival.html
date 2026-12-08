@@ -1,0 +1,1291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PaleoMetapop: Sparse Pathogen Survival Simulator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #0c0d10;
+      color: #e2e8f0;
+      overflow-x: hidden;
+      user-select: none;
+    }
+    .font-cinzel { font-family: 'Cinzel', serif; }
+    .font-mono-code { font-family: 'JetBrains Mono', monospace; }
+    
+    /* Custom scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #11141b; }
+    ::-webkit-scrollbar-thumb { background: #2d3748; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #4a5568; }
+
+    /* Custom range slider styling */
+    input[type=range] {
+      -webkit-appearance: none;
+      background: #1e293b;
+      height: 6px;
+      border-radius: 4px;
+      outline: none;
+    }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #38bdf8;
+      cursor: pointer;
+      box-shadow: 0 0 8px rgba(56, 189, 248, 0.6);
+      transition: transform 0.1s, background-color 0.2s;
+    }
+    input[type=range]::-webkit-slider-thumb:hover {
+      transform: scale(1.2);
+      background: #7dd3fc;
+    }
+
+    /* Ambient glow effects */
+    .glow-cyan { box-shadow: 0 0 20px -3px rgba(56, 189, 248, 0.35); }
+    .glow-rose { box-shadow: 0 0 20px -3px rgba(244, 63, 94, 0.35); }
+    .glow-amber { box-shadow: 0 0 20px -3px rgba(245, 158, 11, 0.35); }
+
+    /* Canvas cursor */
+    #worldCanvas {
+      cursor: crosshair;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-[#0b0d13] text-slate-200">
+
+  <!-- Top Navigation & Epoch Bar -->
+  <header class="border-b border-slate-800/80 bg-[#10141f]/90 backdrop-blur sticky top-0 z-30 px-4 py-2.5">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <!-- Title & Concept -->
+      <div class="flex items-center space-x-3">
+        <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-amber-600 via-rose-600 to-indigo-700 flex items-center justify-center shadow-lg shadow-rose-950/40">
+          <svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10"/>
+            <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/>
+            <path d="M2 12h20"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="font-cinzel text-base md:text-lg tracking-wider text-amber-100 font-bold flex items-center gap-2">
+            PALEOMETAPOP <span class="text-xs px-2 py-0.5 rounded font-mono-code font-normal bg-amber-500/10 text-amber-400 border border-amber-500/20">Hunter-Gatherer Ecology</span>
+          </h1>
+          <p class="text-xs text-slate-400 hidden sm:block">Metapopulation Pathogen Persistence in the Deep Past (30,000 BCE)</p>
+        </div>
+      </div>
+
+      <!-- Live Environment State -->
+      <div class="flex items-center gap-2 sm:gap-4 text-xs font-mono-code">
+        <!-- Season indicator -->
+        <div id="seasonBadge" class="flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-950/60 border border-emerald-500/30 text-emerald-300">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span id="seasonText">Spring Gathering</span>
+        </div>
+        <!-- Year tracker -->
+        <div class="px-3 py-1 rounded-full bg-slate-900 border border-slate-800 text-slate-300">
+          <span class="text-slate-500">YEAR</span> <span id="yearCounter" class="text-amber-300 font-bold">1</span> 
+          <span class="text-slate-600 ml-1">DAY <span id="dayCounter">45</span></span>
+        </div>
+        <!-- Virus Status Banner -->
+        <div id="statusBadge" class="px-3 py-1 rounded-full bg-rose-950/60 border border-rose-500/40 text-rose-300 flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+          <span id="virusStatus">Circulating</span>
+        </div>
+      </div>
+
+      <!-- Primary Controls (Play, Speed, Reset) -->
+      <div class="flex items-center space-x-2">
+        <button id="btnPause" class="px-3 py-1.5 rounded-md text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition flex items-center gap-1.5">
+          <svg id="playIcon" class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+          <span id="pauseBtnText">Pause</span>
+        </button>
+        <button id="btnStep" class="px-2.5 py-1.5 rounded-md text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition" title="Step 1 Day">
+          ⏭ 1d
+        </button>
+        <button id="btnSpeed" class="px-2.5 py-1.5 rounded-md text-xs bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 font-mono-code transition">
+          1x
+        </button>
+        <button id="btnReset" class="px-2.5 py-1.5 rounded-md text-xs bg-rose-950/40 hover:bg-rose-900/50 text-rose-300 border border-rose-800/40 transition">
+          ↺ Reset
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Layout -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+    
+    <!-- LEFT PANEL: Simulation Canvas & Map (8 Cols) -->
+    <div class="lg:col-span-8 flex flex-col gap-3">
+      <!-- Main World Canvas Container -->
+      <div class="relative bg-[#0d1017] rounded-xl border border-slate-800/90 shadow-2xl overflow-hidden flex flex-col">
+        <!-- Canvas Header Banner -->
+        <div class="flex items-center justify-between px-3.5 py-2 bg-slate-900/70 border-b border-slate-800 text-xs">
+          <div class="flex items-center gap-2">
+            <span class="text-slate-400">Territory:</span>
+            <span class="text-slate-200 font-semibold">Tundra-Forest Metapopulation</span>
+            <span class="text-slate-500">•</span>
+            <span class="text-slate-400">8 Roaming Bands (<span id="totalPopText">120</span> humans)</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-slate-400 hidden sm:inline text-[11px]">Click band/human to seed outbreak</span>
+            <span class="px-1.5 py-0.5 rounded bg-sky-950 text-sky-400 text-[10px] border border-sky-800/60 font-mono-code">SEED INFECTION</span>
+          </div>
+        </div>
+
+        <!-- Simulation Canvas -->
+        <div class="relative w-full aspect-[16/10] sm:aspect-[16/9] bg-[#0c1018]">
+          <canvas id="worldCanvas" class="w-full h-full block"></canvas>
+          
+          <!-- Season Ambient Overlay Banner inside canvas -->
+          <div id="seasonBanner" class="absolute top-3 left-3 pointer-events-none px-2.5 py-1 rounded bg-black/70 backdrop-blur border border-white/10 text-xs text-amber-200/90 flex items-center gap-2 font-mono-code">
+            <span id="seasonIcon">🌱</span>
+            <span id="seasonDesc">Spring: Bands migrate toward central river valley rendezvous</span>
+          </div>
+
+          <!-- Metapopulation Legend Overlay -->
+          <div class="absolute bottom-2.5 left-2.5 right-2.5 pointer-events-none flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-black/60 backdrop-blur-md border border-white/5 text-[11px]">
+            <div class="flex items-center gap-3">
+              <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span> Susceptible</span>
+              <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span> Incubating / Mild</span>
+              <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span> Severe / Shedding</span>
+              <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span> Immune</span>
+            </div>
+            <div class="flex items-center gap-3 text-slate-400">
+              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded bg-amber-500/40"></span> Camp Fomites</span>
+              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full border border-dashed border-cyan-400/50"></span> Band Territory</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Real-time Metapopulation Chart -->
+      <div class="bg-[#0e121a] rounded-xl border border-slate-800/90 p-3 shadow-lg">
+        <div class="flex items-center justify-between mb-1.5">
+          <div class="flex items-center gap-2">
+            <h3 class="text-xs font-semibold text-slate-300 uppercase tracking-wider">Metapopulation Epidemiology Timeline</h3>
+            <span class="text-[11px] text-slate-500">(Last 200 Days)</span>
+          </div>
+          <div class="flex items-center gap-3 text-[11px] font-mono-code">
+            <span class="text-sky-400">S: <span id="statS">0</span></span>
+            <span class="text-amber-400">E: <span id="statE">0</span></span>
+            <span class="text-rose-400">I: <span id="statI">0</span></span>
+            <span class="text-emerald-400">R: <span id="statR">0</span></span>
+            <span class="text-purple-400">Shed: <span id="statFomites">0</span></span>
+          </div>
+        </div>
+        <div class="w-full h-24 relative">
+          <canvas id="chartCanvas" class="w-full h-full block rounded bg-slate-950/80 border border-slate-800/60"></canvas>
+        </div>
+      </div>
+
+      <!-- Event & Ecological Narrative Log -->
+      <div class="bg-[#0e121a] rounded-xl border border-slate-800/90 p-3 shadow-lg">
+        <div class="flex items-center justify-between mb-1.5 text-xs">
+          <span class="font-semibold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+            Historical Metapopulation Chronicle
+          </span>
+          <button id="btnClearLog" class="text-slate-500 hover:text-slate-300 text-[10px]">Clear</button>
+        </div>
+        <div id="eventLog" class="h-24 overflow-y-auto font-mono-code text-[11px] space-y-1 pr-1 text-slate-400">
+          <div class="text-slate-500 italic">Simulation initialized. Click presets below to compare survival dynamics.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT PANEL: Presets, Virulence Mechanics & Interventions (4 Cols) -->
+    <div class="lg:col-span-4 flex flex-col gap-3">
+      
+      <!-- Preset Scenarios -->
+      <div class="bg-[#0e121a] rounded-xl border border-slate-800/90 p-3.5 shadow-lg">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-amber-400 mb-2 flex items-center justify-between">
+          <span>Comparative Pathogen Archetypes</span>
+          <span class="text-[10px] text-slate-500 font-normal">Choose Model</span>
+        </h2>
+        <div class="grid grid-cols-2 gap-2 mb-2">
+          <!-- Rhinovirus Preset -->
+          <button id="presetRhino" class="flex flex-col text-left p-2.5 rounded-lg border border-amber-500/40 bg-amber-950/20 hover:bg-amber-900/30 transition group">
+            <div class="flex items-center justify-between w-full mb-1">
+              <span class="text-xs font-bold text-amber-300 group-hover:text-amber-200">Rhinovirus</span>
+              <span class="text-[10px] px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300">Persistence</span>
+            </div>
+            <p class="text-[10px] text-slate-400 leading-tight">Mild, prolonged shedding, tough capsid survives camps, spreads during gatherings.</p>
+          </button>
+          
+          <!-- Influenza Preset -->
+          <button id="presetFlu" class="flex flex-col text-left p-2.5 rounded-lg border border-slate-800 bg-slate-900/40 hover:bg-rose-950/30 hover:border-rose-500/40 transition group">
+            <div class="flex items-center justify-between w-full mb-1">
+              <span class="text-xs font-bold text-slate-300 group-hover:text-rose-300">Influenza</span>
+              <span class="text-[10px] px-1.5 py-0.2 rounded bg-rose-500/20 text-rose-300">Fast Burn</span>
+            </div>
+            <p class="text-[10px] text-slate-400 leading-tight">Severe, immobilizing, short shedding, burns through band and goes extinct.</p>
+          </button>
+        </div>
+
+        <button id="presetAdeno" class="w-full text-left p-2 rounded-lg border border-slate-800/80 bg-slate-900/30 hover:bg-indigo-950/30 hover:border-indigo-500/40 text-xs transition mb-2">
+          <div class="flex items-center justify-between text-indigo-300 font-medium">
+            <span>Adenovirus (Deep Ancestral Carrier)</span>
+            <span class="text-[10px] text-indigo-400 bg-indigo-500/10 px-1.5 py-0.5 rounded">Latent Shedding</span>
+          </div>
+          <span class="text-[10px] text-slate-400 block mt-0.5">Very long asymptomatic carrier state, waits for newborn babies to sustain chain.</span>
+        </button>
+
+        <p id="presetDesc" class="text-[11px] text-amber-200/80 bg-amber-950/30 border border-amber-900/50 p-2 rounded leading-relaxed">
+          <strong>Rhinovirus Mode:</strong> Mild symptoms allow infected hunter-gatherers to keep roaming. High capsid resilience lets the virus linger on camp tools.
+        </p>
+      </div>
+
+      <!-- Pathogen & Ecological Sliders -->
+      <div class="bg-[#0e121a] rounded-xl border border-slate-800/90 p-3.5 shadow-lg space-y-3.5">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center justify-between">
+          <span>Biological & Social Parameters</span>
+          <span class="text-[10px] font-mono-code text-cyan-400">Live Tuning</span>
+        </h2>
+
+        <!-- Virulence / Severity Slider -->
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="text-slate-300 font-medium">Symptom Severity (Mobility Penalty)</span>
+            <span id="valVirulence" class="font-mono-code text-cyan-400">Low (20%)</span>
+          </div>
+          <input type="range" id="slVirulence" min="0" max="100" value="20" class="w-full">
+          <div class="flex justify-between text-[10px] text-slate-500 mt-0.5">
+            <span>Mild (Keep moving)</span>
+            <span>Severe (Bedridden)</span>
+          </div>
+        </div>
+
+        <!-- Shedding & Infectious Duration -->
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="text-slate-300 font-medium">Infectious / Shedding Duration</span>
+            <span id="valShedDuration" class="font-mono-code text-cyan-400">14 Days</span>
+          </div>
+          <input type="range" id="slShedDuration" min="3" max="35" value="14" class="w-full">
+          <div class="flex justify-between text-[10px] text-slate-500 mt-0.5">
+            <span>3 Days (Flu acute)</span>
+            <span>35 Days (Prolonged)</span>
+          </div>
+        </div>
+
+        <!-- Capsid Environmental Stability (Fomites) -->
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="text-slate-300 font-medium">Capsid Durability (Camp Grounds)</span>
+            <span id="valCapsid" class="font-mono-code text-cyan-400">High (18 Days)</span>
+          </div>
+          <input type="range" id="slCapsid" min="1" max="30" value="18" class="w-full">
+          <div class="flex justify-between text-[10px] text-slate-500 mt-0.5">
+            <span>Enveloped (Degrades fast)</span>
+            <span>Non-Enveloped (Sturdy)</span>
+          </div>
+        </div>
+
+        <!-- Seasonal Gathering Frequency -->
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="text-slate-300 font-medium">Seasonal Gathering Strength</span>
+            <span id="valGathering" class="font-mono-code text-cyan-400">Biannual (Normal)</span>
+          </div>
+          <input type="range" id="slGathering" min="0" max="100" value="50" class="w-full">
+          <div class="flex justify-between text-[10px] text-slate-500 mt-0.5">
+            <span>Permanent Isolation</span>
+            <span>Frequent Mega-bands</span>
+          </div>
+        </div>
+
+        <!-- Birth Rate (Replenishing Susceptibles) -->
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="text-slate-300 font-medium">Birth Rate (Susceptible Replenishment)</span>
+            <span id="valBirthRate" class="font-mono-code text-cyan-400">1.2x (Paleo Normal)</span>
+          </div>
+          <input type="range" id="slBirthRate" min="0" max="30" value="12" class="w-full">
+          <div class="flex justify-between text-[10px] text-slate-500 mt-0.5">
+            <span>Zero births</span>
+            <span>High fertility</span>
+          </div>
+        </div>
+
+        <!-- Wandering Band Density -->
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="text-slate-300 font-medium">Roaming Metapopulation Bands</span>
+            <span id="valBandCount" class="font-mono-code text-cyan-400">8 Bands</span>
+          </div>
+          <input type="range" id="slBandCount" min="4" max="12" value="8" step="1" class="w-full">
+        </div>
+      </div>
+
+      <!-- Direct Interventions & Triggers -->
+      <div class="bg-[#0e121a] rounded-xl border border-slate-800/90 p-3.5 shadow-lg">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-300 mb-2.5">Tribal Interventions</h2>
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <button id="btnTriggerGathering" class="p-2 rounded bg-amber-950/40 hover:bg-amber-900/60 border border-amber-800/50 text-amber-300 transition flex items-center justify-center gap-1.5 font-medium">
+            <span>🔥 Force Gathering</span>
+          </button>
+          <button id="btnTriggerFreeze" class="p-2 rounded bg-sky-950/40 hover:bg-sky-900/60 border border-sky-800/50 text-sky-300 transition flex items-center justify-center gap-1.5 font-medium">
+            <span>❄️ Winter Quarantine</span>
+          </button>
+          <button id="btnSeedVariant" class="p-2 rounded bg-purple-950/40 hover:bg-purple-900/60 border border-purple-800/50 text-purple-300 transition flex items-center justify-center gap-1.5 font-medium">
+            <span>🧬 New Serotype</span>
+          </button>
+          <button id="btnSeedRandom" class="p-2 rounded bg-rose-950/40 hover:bg-rose-900/60 border border-rose-800/50 text-rose-300 transition flex items-center justify-center gap-1.5 font-medium">
+            <span>☣️ Seed Random Host</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Did You Know / Science Explainer Card -->
+      <div class="bg-gradient-to-br from-slate-900 to-slate-950 rounded-xl border border-slate-800/90 p-3 text-[11px] text-slate-400 leading-relaxed">
+        <div class="font-semibold text-slate-200 mb-1 flex items-center gap-1">
+          <span>💡 Why Flu Burns Out in Small Bands:</span>
+        </div>
+        <p>
+          Influenza immobilizes its host, sheds for only 4-7 days, and confers temporary immunity. In a band of 20 people, it infects everyone within 2 weeks, exhausts its chain of transmission, and vanishes forever. 
+          Rhinoviruses and adenoviruses survive because mild hosts keep moving, shed for up to 3 weeks, and resilient viral particles linger on shared campsites.
+        </p>
+      </div>
+
+    </div>
+
+  </main>
+
+  <!-- Interactive Logic in Vanilla JS -->
+  <script>
+    /**
+     * PaleoMetapop Simulation Engine
+     * Simulates spatial metapopulations of hunter-gatherer bands moving across an ancient landscape.
+     */
+
+    // Configuration & State
+    const CONFIG = {
+      baseBandSize: 15,
+      infectionRadius: 18,
+      campInfectionRadius: 24,
+      transmissionRate: 0.16,
+      campTransmissionRate: 0.08,
+      gatheringDurationDays: 20,
+      seasonCycleDays: 120, // 4 seasons = 480 days
+    };
+
+    let params = {
+      virulence: 0.20,         // 0 (mild) to 1 (immobilized)
+      shedDuration: 14,        // days
+      capsidDurability: 18,    // days camp fomites linger
+      gatheringStrength: 0.5,  // 0 to 1
+      birthRateMultiplier: 1.2,// baseline rate
+      bandCount: 8,
+      incubationDuration: 4,   // days
+    };
+
+    // State Variables
+    let isPaused = false;
+    let simSpeed = 1; // 1x, 2x, 5x
+    let currentDay = 45;
+    let currentYear = 1;
+    let seasonIndex = 0; // 0: Spring (gathering), 1: Summer (dispersal), 2: Autumn (trading), 3: Winter (quarantined)
+    let virusHistory = []; // Chart buffer
+    let eventLogEntries = [];
+    let virusExtinctSince = null;
+    let globalVirusPersistedDays = 0;
+    let selectedPreset = 'rhino';
+
+    const SEASONS = [
+      { name: 'Spring Rendezvous', icon: '🌱', desc: 'Spring: Bands migrate to central river valley to trade and mate.', gather: true, bg: '#0b1319' },
+      { name: 'Summer Dispersal', icon: '☀️', desc: 'Summer: Bands forage independently in highlands and coastlines.', gather: false, bg: '#0b1114' },
+      { name: 'Autumn Trade Camp', icon: '🍂', desc: 'Autumn: Brief seasonal gatherings before early frosts set in.', gather: 0.5, bg: '#13110e' },
+      { name: 'Winter Quarantine', icon: '❄️', desc: 'Winter: Heavy snows isolate each band to their local winter shelters.', gather: false, bg: '#0c131f' },
+    ];
+
+    // Canvas Elements
+    const canvas = document.getElementById('worldCanvas');
+    const ctx = canvas.getContext('2d');
+    const chartCanvas = document.getElementById('chartCanvas');
+    const chartCtx = chartCanvas.getContext('2d');
+
+    // UI Handles
+    const seasonText = document.getElementById('seasonText');
+    const seasonIcon = document.getElementById('seasonIcon');
+    const seasonDesc = document.getElementById('seasonDesc');
+    const seasonBadge = document.getElementById('seasonBadge');
+    const yearCounter = document.getElementById('yearCounter');
+    const dayCounter = document.getElementById('dayCounter');
+    const virusStatus = document.getElementById('virusStatus');
+    const statusBadge = document.getElementById('statusBadge');
+    const totalPopText = document.getElementById('totalPopText');
+
+    const statS = document.getElementById('statS');
+    const statE = document.getElementById('statE');
+    const statI = document.getElementById('statI');
+    const statR = document.getElementById('statR');
+    const statFomites = document.getElementById('statFomites');
+
+    const btnPause = document.getElementById('btnPause');
+    const pauseBtnText = document.getElementById('pauseBtnText');
+    const playIcon = document.getElementById('playIcon');
+    const btnStep = document.getElementById('btnStep');
+    const btnSpeed = document.getElementById('btnSpeed');
+    const btnReset = document.getElementById('btnReset');
+
+    // Sliders
+    const slVirulence = document.getElementById('slVirulence');
+    const valVirulence = document.getElementById('valVirulence');
+    const slShedDuration = document.getElementById('slShedDuration');
+    const valShedDuration = document.getElementById('valShedDuration');
+    const slCapsid = document.getElementById('slCapsid');
+    const valCapsid = document.getElementById('valCapsid');
+    const slGathering = document.getElementById('slGathering');
+    const valGathering = document.getElementById('valGathering');
+    const slBirthRate = document.getElementById('slBirthRate');
+    const valBirthRate = document.getElementById('valBirthRate');
+    const slBandCount = document.getElementById('slBandCount');
+    const valBandCount = document.getElementById('valBandCount');
+
+    // Presets
+    const presetRhino = document.getElementById('presetRhino');
+    const presetFlu = document.getElementById('presetFlu');
+    const presetAdeno = document.getElementById('presetAdeno');
+    const presetDesc = document.getElementById('presetDesc');
+
+    // Event buttons
+    const btnTriggerGathering = document.getElementById('btnTriggerGathering');
+    const btnTriggerFreeze = document.getElementById('btnTriggerFreeze');
+    const btnSeedVariant = document.getElementById('btnSeedVariant');
+    const btnSeedRandom = document.getElementById('btnSeedRandom');
+    const btnClearLog = document.getElementById('btnClearLog');
+    const eventLog = document.getElementById('eventLog');
+
+    // Simulation Entities
+    let bands = [];
+    let humans = [];
+    let fomites = []; // Camp/ground viral particles
+
+    // Responsive Canvas Resize
+    function resizeCanvases() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      canvas.width = rect.width;
+      canvas.height = rect.height;
+
+      const chartRect = chartCanvas.parentElement.getBoundingClientRect();
+      chartCanvas.width = chartRect.width;
+      chartCanvas.height = chartRect.height;
+    }
+    window.addEventListener('resize', resizeCanvases);
+
+    // Band Class (Roaming Nomadic Tribe)
+    class Band {
+      constructor(id, homeX, homeY, name) {
+        this.id = id;
+        this.name = name;
+        this.homeX = homeX;
+        this.homeY = homeY;
+        this.x = homeX;
+        this.y = homeY;
+        this.vx = (Math.random() - 0.5) * 0.4;
+        this.vy = (Math.random() - 0.5) * 0.4;
+        this.territoryRadius = Math.min(canvas.width, canvas.height) * 0.22;
+        this.campFomiteLoad = 0;
+        this.colorHue = (id * 47) % 360;
+      }
+
+      update(gatheringTarget, gatherWeight) {
+        if (gatherWeight > 0.1 && gatheringTarget) {
+          // Attracted toward central seasonal gathering grounds
+          const dx = gatheringTarget.x - this.x;
+          const dy = gatheringTarget.y - this.y;
+          this.vx += (dx * 0.001) * gatherWeight;
+          this.vy += (dy * 0.001) * gatherWeight;
+        } else {
+          // Wander within home territory
+          const dx = this.homeX - this.x;
+          const dy = this.homeY - this.y;
+          const distToHome = Math.hypot(dx, dy);
+          if (distToHome > this.territoryRadius) {
+            this.vx += dx * 0.0015;
+            this.vy += dy * 0.0015;
+          }
+        }
+
+        // Add soft brownian drift
+        this.vx += (Math.random() - 0.5) * 0.15;
+        this.vy += (Math.random() - 0.5) * 0.15;
+
+        // Damping
+        this.vx *= 0.95;
+        this.vy *= 0.95;
+
+        this.x += this.vx;
+        this.y += this.vy;
+
+        // Bounds constrain
+        const pad = 40;
+        if (this.x < pad) { this.x = pad; this.vx *= -1; }
+        if (this.x > canvas.width - pad) { this.x = canvas.width - pad; this.vx *= -1; }
+        if (this.y < pad) { this.y = pad; this.vy *= -1; }
+        if (this.y > canvas.height - pad) { this.y = canvas.height - pad; this.vy *= -1; }
+      }
+    }
+
+    // Individual Human Agent
+    // States: 'S' (Susceptible), 'E' (Incubating/Exposed/Mild), 'I' (Infectious/Severe), 'R' (Recovered/Immune)
+    class Human {
+      constructor(bandId, x, y, state = 'S') {
+        this.bandId = bandId;
+        this.x = x + (Math.random() - 0.5) * 30;
+        this.y = y + (Math.random() - 0.5) * 30;
+        this.vx = (Math.random() - 0.5) * 0.8;
+        this.vy = (Math.random() - 0.5) * 0.8;
+        this.state = state; // S, E, I, R
+        this.daysInfected = 0;
+        this.immunityDays = 0;
+        this.age = 15 + Math.random() * 25; // in years
+        this.isBedridden = false;
+        this.serotype = 1;
+      }
+
+      update(bandCenter) {
+        // High virulence immobilizes severe cases
+        if (this.state === 'I' && this.isBedridden) {
+          // Stays glued to center of camp
+          const dx = bandCenter.x - this.x;
+          const dy = bandCenter.y - this.y;
+          this.x += dx * 0.08;
+          this.y += dy * 0.08;
+          return;
+        }
+
+        // Spring force toward band center (cohesion)
+        const dx = bandCenter.x - this.x;
+        const dy = bandCenter.y - this.y;
+        const dist = Math.hypot(dx, dy);
+
+        // Keep close to band
+        if (dist > 35) {
+          this.vx += dx * 0.003;
+          this.vy += dy * 0.003;
+        }
+
+        // Slight roaming
+        this.vx += (Math.random() - 0.5) * 0.35;
+        this.vy += (Math.random() - 0.5) * 0.35;
+
+        // Velocity damping
+        const mobility = (this.state === 'I' && params.virulence > 0.4) ? 0.4 : 0.85;
+        this.vx *= mobility;
+        this.vy *= mobility;
+
+        this.x += this.vx;
+        this.y += this.vy;
+      }
+
+      advanceDay() {
+        if (this.state === 'E') {
+          this.daysInfected++;
+          // Transition from incubating to infectious
+          if (this.daysInfected >= params.incubationDuration) {
+            this.state = 'I';
+            // Decide if bedridden based on virulence
+            this.isBedridden = Math.random() < params.virulence;
+          }
+        } else if (this.state === 'I') {
+          this.daysInfected++;
+          
+          // Shed fomites into the ground at camp
+          if (Math.random() < 0.6) {
+            fomites.push(new Fomite(this.x, this.y, this.bandId, params.capsidDurability));
+          }
+
+          // Recovery
+          if (this.daysInfected >= (params.incubationDuration + params.shedDuration)) {
+            this.state = 'R';
+            this.isBedridden = false;
+            // Temporary immunity (shorter for mild colds, longer for flu)
+            this.immunityDays = (selectedPreset === 'flu') ? 365 * 2 : 180 + Math.random() * 120;
+          }
+        } else if (this.state === 'R') {
+          this.immunityDays--;
+          if (this.immunityDays <= 0) {
+            this.state = 'S'; // Loss of antibody titers over time
+          }
+        }
+      }
+
+      infect(serotype = 1) {
+        if (this.state === 'S') {
+          this.state = 'E';
+          this.daysInfected = 0;
+          this.serotype = serotype;
+          return true;
+        }
+        return false;
+      }
+    }
+
+    // Camp Ground Fomite / Shed Particle
+    class Fomite {
+      constructor(x, y, bandId, lifetime) {
+        this.x = x + (Math.random() - 0.5) * 6;
+        this.y = y + (Math.random() - 0.5) * 6;
+        this.bandId = bandId;
+        this.maxLifetime = lifetime;
+        this.remainingDays = lifetime;
+        this.radius = 2.5 + Math.random() * 2;
+      }
+
+      advanceDay() {
+        this.remainingDays--;
+      }
+    }
+
+    // Initialize Bands & Population
+    const BAND_NAMES = [
+      "Wolf Clan", "River Willow", "Cave Elk", "Pine Ridge",
+      "Red Ochre", "Sun Birch", "Mammoth Crest", "Flint Tribe",
+      "Obsidian Rock", "Eagle Feather", "Cold Spring", "Mist Valley"
+    ];
+
+    function initSimulation() {
+      resizeCanvases();
+      bands = [];
+      humans = [];
+      fomites = [];
+      virusHistory = [];
+      currentDay = 1;
+      currentYear = 1;
+      virusExtinctSince = null;
+      globalVirusPersistedDays = 0;
+
+      const numBands = parseInt(params.bandCount);
+      const cx = canvas.width / 2;
+      const cy = canvas.height / 2;
+      const ringRadius = Math.min(canvas.width, canvas.height) * 0.36;
+
+      for (let i = 0; i < numBands; i++) {
+        const angle = (i / numBands) * Math.PI * 2 + (Math.random() * 0.2);
+        const bx = cx + Math.cos(angle) * ringRadius;
+        const by = cy + Math.sin(angle) * ringRadius;
+        const band = new Band(i, bx, by, BAND_NAMES[i % BAND_NAMES.length]);
+        bands.push(band);
+
+        // Populate band with hunter-gatherers
+        const count = CONFIG.baseBandSize + Math.floor(Math.random() * 6);
+        for (let j = 0; j < count; j++) {
+          humans.push(new Human(i, bx, by, 'S'));
+        }
+      }
+
+      // Seed initial patient zero in Band 0
+      seedInitialOutbreak(0);
+
+      logEvent(`Metapopulation formed: ${bands.length} nomadic bands across glacial landscape.`);
+      logEvent(`Initial infection seeded into the ${bands[0].name}.`);
+    }
+
+    function seedInitialOutbreak(targetBandId = 0) {
+      const bandHumans = humans.filter(h => h.bandId === targetBandId);
+      if (bandHumans.length > 0) {
+        // Seed 2 hosts with prolonged incubation
+        bandHumans[0].infect(1);
+        if (bandHumans.length > 1) bandHumans[1].infect(1);
+        virusExtinctSince = null;
+      }
+    }
+
+    // Seasonal Environmental Progression
+    function updateEcologyAndSeasons() {
+      currentDay++;
+      if (currentDay > 360) {
+        currentDay = 1;
+        currentYear++;
+        yearCounter.innerText = currentYear;
+        logEvent(`Year ${currentYear} begins across the territories.`);
+      }
+      dayCounter.innerText = currentDay;
+
+      // 4 distinct seasons per year (90 days each)
+      seasonIndex = Math.floor((currentDay % 360) / 90);
+      const activeSeason = SEASONS[seasonIndex];
+
+      seasonText.innerText = activeSeason.name;
+      seasonIcon.innerText = activeSeason.icon;
+      seasonDesc.innerText = activeSeason.desc;
+
+      // Seasonal Visual Accents
+      if (seasonIndex === 0) {
+        seasonBadge.className = "flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-950/70 border border-emerald-500/40 text-emerald-300";
+      } else if (seasonIndex === 1) {
+        seasonBadge.className = "flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-950/70 border border-amber-500/40 text-amber-300";
+      } else if (seasonIndex === 2) {
+        seasonBadge.className = "flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-950/70 border border-orange-500/40 text-orange-300";
+      } else {
+        seasonBadge.className = "flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-950/70 border border-sky-500/40 text-sky-300";
+      }
+
+      // Demographic Replenishment: Newborns (Susceptibles)
+      // Small hunter-gatherer birth rate spaced across the seasons
+      const baseBirthProb = 0.008 * params.birthRateMultiplier;
+      if (Math.random() < baseBirthProb) {
+        const randBand = bands[Math.floor(Math.random() * bands.length)];
+        const baby = new Human(randBand.id, randBand.x, randBand.y, 'S');
+        baby.age = 0;
+        humans.push(baby);
+        // Subtle chronicle
+        if (Math.random() < 0.2) {
+          logEvent(`Newborn infant added to ${randBand.name} (New susceptible host).`);
+        }
+      }
+    }
+
+    // Simulation Step (Physics + Epidemiology)
+    function simulateDay() {
+      updateEcologyAndSeasons();
+
+      // Check current seasonal gathering pull
+      const isSpring = (seasonIndex === 0);
+      const isAutumn = (seasonIndex === 2);
+      let gatherPull = 0;
+      if (isSpring) gatherPull = 0.85 * params.gatheringStrength;
+      else if (isAutumn) gatherPull = 0.45 * params.gatheringStrength;
+
+      const centralRiverTarget = { x: canvas.width / 2, y: canvas.height / 2 };
+
+      // 1. Update Bands
+      bands.forEach(band => {
+        band.update(centralRiverTarget, gatherPull);
+      });
+
+      // 2. Advance Fomites (camp persistence)
+      for (let i = fomites.length - 1; i >= 0; i--) {
+        const f = fomites[i];
+        f.advanceDay();
+        if (f.remainingDays <= 0) {
+          fomites.splice(i, 1);
+        }
+      }
+
+      // 3. Advance Human Physiology & Infection Stages
+      let infectiousCount = 0;
+      let exposedCount = 0;
+      let susceptibleCount = 0;
+      let recoveredCount = 0;
+
+      humans.forEach(h => {
+        h.advanceDay();
+        const band = bands[h.bandId];
+        if (band) h.update(band);
+
+        if (h.state === 'I') infectiousCount++;
+        else if (h.state === 'E') exposedCount++;
+        else if (h.state === 'S') susceptibleCount++;
+        else if (h.state === 'R') recoveredCount++;
+      });
+
+      // 4. Transmission Logic (Direct Person-to-Person)
+      for (let i = 0; i < humans.length; i++) {
+        const h1 = humans[i];
+        // Only infectious (I) or symptomatic/mild (E shedding) can transmit
+        if (h1.state !== 'I' && (h1.state !== 'E' || h1.daysInfected < 2)) continue;
+
+        for (let j = 0; j < humans.length; j++) {
+          if (i === j) continue;
+          const h2 = humans[j];
+          if (h2.state !== 'S') continue;
+
+          const dx = h1.x - h2.x;
+          const dy = h1.y - h2.y;
+          const distSq = dx * dx + dy * dy;
+
+          if (distSq < CONFIG.infectionRadius * CONFIG.infectionRadius) {
+            // High transmission if in close contact
+            if (Math.random() < CONFIG.transmissionRate) {
+              h2.infect(h1.serotype);
+              // Log cross-band transmission during gatherings
+              if (h1.bandId !== h2.bandId) {
+                logEvent(`🔥 Cross-band infection! Member of ${bands[h1.bandId].name} infected ${bands[h2.bandId].name} at rendezvous.`);
+              }
+            }
+          }
+        }
+      }
+
+      // 5. Environmental Fomite Transmission (Camp surfaces/tools)
+      if (params.capsidDurability > 0 && fomites.length > 0) {
+        fomites.forEach(f => {
+          humans.forEach(h => {
+            if (h.state === 'S') {
+              const dx = f.x - h.x;
+              const dy = f.y - h.y;
+              if (dx * dx + dy * dy < CONFIG.campInfectionRadius * CONFIG.campInfectionRadius) {
+                if (Math.random() < CONFIG.campTransmissionRate) {
+                  h.infect(1);
+                  if (Math.random() < 0.15) {
+                    logEvent(`🏕️ Fomite infection: ${bands[h.bandId].name} member contracted virus from lingering camp residues.`);
+                  }
+                }
+              }
+            }
+          });
+        });
+      }
+
+      // 6. Track Extinction vs Persistence
+      const totalActiveInfections = infectiousCount + exposedCount;
+      if (totalActiveInfections > 0 || fomites.length > 5) {
+        globalVirusPersistedDays++;
+        virusExtinctSince = null;
+        virusStatus.innerText = `Circulating (${globalVirusPersistedDays}d)`;
+        statusBadge.className = "px-3 py-1 rounded-full bg-rose-950/60 border border-rose-500/40 text-rose-300 flex items-center gap-1.5";
+      } else {
+        if (!virusExtinctSince) {
+          virusExtinctSince = currentDay;
+          logEvent(`⚠️ PATHOGEN EXTINCT across all nomadic bands. No active hosts or viable fomites remain.`);
+        }
+        virusStatus.innerText = "Extinct (Burned out)";
+        statusBadge.className = "px-3 py-1 rounded-full bg-slate-900 border border-slate-700 text-slate-400 flex items-center gap-1.5";
+      }
+
+      // Update counters
+      statS.innerText = susceptibleCount;
+      statE.innerText = exposedCount;
+      statI.innerText = infectiousCount;
+      statR.innerText = recoveredCount;
+      statFomites.innerText = fomites.length;
+      totalPopText.innerText = humans.length;
+
+      // Update History Buffer for Chart
+      virusHistory.push({
+        s: susceptibleCount,
+        e: exposedCount,
+        i: infectiousCount,
+        r: recoveredCount,
+        f: fomites.length
+      });
+      if (virusHistory.length > 220) virusHistory.shift();
+    }
+
+    // Canvas Rendering
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // 1. Draw Environmental Terrain (Glacial Rivers, Gathering Valley)
+      drawTerrain();
+
+      // 2. Draw Band Territories & Camp Fomites
+      drawBandsAndTerritories();
+
+      // 3. Draw Fomites / Viral particles in soil
+      drawFomites();
+
+      // 4. Draw Human Agents
+      drawHumans();
+
+      // 5. Render Epidemiological Timeline Chart
+      drawChart();
+    }
+
+    function drawTerrain() {
+      // Gentle ancient landscape background
+      const cx = canvas.width / 2;
+      const cy = canvas.height / 2;
+
+      // River path crossing through central gathering valley
+      ctx.beginPath();
+      ctx.moveTo(0, cy - 80);
+      ctx.bezierCurveTo(cx * 0.5, cy - 120, cx * 0.7, cy + 80, cx, cy);
+      ctx.bezierCurveTo(cx * 1.3, cy - 80, cx * 1.6, cy + 100, canvas.width, cy + 40);
+      ctx.strokeStyle = "rgba(45, 85, 125, 0.28)";
+      ctx.lineWidth = 42;
+      ctx.lineCap = "round";
+      ctx.stroke();
+
+      // River core
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.18)";
+      ctx.lineWidth = 14;
+      ctx.stroke();
+
+      // Central Gathering Meadow Ground
+      const isSpring = (seasonIndex === 0);
+      const gatherGlow = isSpring ? "rgba(245, 158, 11, 0.08)" : "rgba(255, 255, 255, 0.02)";
+      ctx.beginPath();
+      ctx.arc(cx, cy, 110, 0, Math.PI * 2);
+      ctx.fillStyle = gatherGlow;
+      ctx.fill();
+      ctx.strokeStyle = isSpring ? "rgba(245, 158, 11, 0.25)" : "rgba(255, 255, 255, 0.05)";
+      ctx.setLineDash([4, 6]);
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Central Rendezvous Text
+      ctx.fillStyle = isSpring ? "rgba(251, 191, 36, 0.7)" : "rgba(148, 163, 184, 0.3)";
+      ctx.font = "10px 'JetBrains Mono', monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("CENTRAL RENDEZVOUS VALLEY", cx, cy + 4);
+    }
+
+    function drawBandsAndTerritories() {
+      bands.forEach(band => {
+        // Territory perimeter
+        ctx.beginPath();
+        ctx.arc(band.homeX, band.homeY, band.territoryRadius, 0, Math.PI * 2);
+        ctx.strokeStyle = `hsla(${band.colorHue}, 60%, 50%, 0.12)`;
+        ctx.setLineDash([3, 5]);
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Connection line to current band camp
+        ctx.beginPath();
+        ctx.moveTo(band.homeX, band.homeY);
+        ctx.lineTo(band.x, band.y);
+        ctx.strokeStyle = `hsla(${band.colorHue}, 60%, 50%, 0.15)`;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        // Camp Hearth / Fire
+        ctx.beginPath();
+        ctx.arc(band.x, band.y, 7, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(245, 158, 11, 0.3)";
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(band.x, band.y, 3, 0, Math.PI * 2);
+        ctx.fillStyle = "#fbbf24";
+        ctx.fill();
+
+        // Band Name Tag
+        ctx.fillStyle = "rgba(226, 232, 240, 0.65)";
+        ctx.font = "10px Inter, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(band.name, band.x, band.y - 12);
+      });
+    }
+
+    function drawFomites() {
+      fomites.forEach(f => {
+        const alpha = Math.max(0.15, f.remainingDays / f.maxLifetime);
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.radius, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(217, 119, 6, ${alpha * 0.45})`;
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, 1.2, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(251, 191, 36, ${alpha * 0.8})`;
+        ctx.fill();
+      });
+    }
+
+    function drawHumans() {
+      humans.forEach(h => {
+        ctx.beginPath();
+        const r = (h.age < 3) ? 2.5 : 4.5;
+        ctx.arc(h.x, h.y, r, 0, Math.PI * 2);
+
+        // Color coding based on status
+        if (h.state === 'S') {
+          ctx.fillStyle = "#38bdf8"; // Cyan/Blue
+        } else if (h.state === 'E') {
+          ctx.fillStyle = "#facc15"; // Mild / Incubating (Yellow)
+        } else if (h.state === 'I') {
+          ctx.fillStyle = "#f43f5e"; // Severe (Rose)
+        } else if (h.state === 'R') {
+          ctx.fillStyle = "#34d399"; // Immune (Emerald)
+        }
+        ctx.fill();
+
+        // Infection aura
+        if (h.state === 'I') {
+          ctx.beginPath();
+          ctx.arc(h.x, h.y, 9, 0, Math.PI * 2);
+          ctx.strokeStyle = "rgba(244, 63, 94, 0.4)";
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        } else if (h.state === 'E') {
+          ctx.beginPath();
+          ctx.arc(h.x, h.y, 7, 0, Math.PI * 2);
+          ctx.strokeStyle = "rgba(250, 204, 21, 0.25)";
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+      });
+    }
+
+    function drawChart() {
+      chartCtx.clearRect(0, 0, chartCanvas.width, chartCanvas.height);
+      const w = chartCanvas.width;
+      const h = chartCanvas.height;
+      if (virusHistory.length < 2) return;
+
+      const maxPop = Math.max(humans.length, 120);
+      const stepX = w / 220;
+
+      function renderSeries(key, color, lineWidth = 1.5) {
+        chartCtx.beginPath();
+        for (let i = 0; i < virusHistory.length; i++) {
+          const pt = virusHistory[i];
+          const x = i * stepX;
+          const val = (key === 'f') ? Math.min(pt[key] * 0.4, maxPop) : pt[key];
+          const y = h - (val / maxPop) * (h - 8) - 4;
+          if (i === 0) chartCtx.moveTo(x, y);
+          else chartCtx.lineTo(x, y);
+        }
+        chartCtx.strokeStyle = color;
+        chartCtx.lineWidth = lineWidth;
+        chartCtx.stroke();
+      }
+
+      // Draw series
+      renderSeries('s', '#38bdf8', 1.2);
+      renderSeries('r', '#34d399', 1.2);
+      renderSeries('e', '#facc15', 1.5);
+      renderSeries('i', '#f43f5e', 2.0);
+      renderSeries('f', 'rgba(217, 119, 6, 0.6)', 1.0);
+    }
+
+    // Chronicle Logger
+    function logEvent(msg) {
+      const el = document.createElement('div');
+      el.className = "flex items-start gap-1.5 leading-snug";
+      el.innerHTML = `<span class="text-slate-500 font-mono text-[10px] shrink-0">[Y${currentYear}:D${currentDay}]</span> <span>${msg}</span>`;
+      eventLog.prepend(el);
+
+      // Keep clean
+      while (eventLog.children.length > 40) {
+        eventLog.removeChild(eventLog.lastChild);
+      }
+    }
+
+    // Interaction: Click canvas to infect band or human
+    canvas.addEventListener('click', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const clickX = e.clientX - rect.left;
+      const clickY = e.clientY - rect.top;
+
+      let nearestHuman = null;
+      let minDist = 40;
+
+      humans.forEach(h => {
+        const dist = Math.hypot(h.x - clickX, h.y - clickY);
+        if (dist < minDist) {
+          minDist = dist;
+          nearestHuman = h;
+        }
+      });
+
+      if (nearestHuman) {
+        nearestHuman.infect(1);
+        virusExtinctSince = null;
+        logEvent(`🎯 Hand-inoculated hunter-gatherer in ${bands[nearestHuman.bandId].name}.`);
+      } else {
+        // Find nearest band hearth
+        let nearestBand = null;
+        let minBandDist = 60;
+        bands.forEach(b => {
+          const d = Math.hypot(b.x - clickX, b.y - clickY);
+          if (d < minBandDist) {
+            minBandDist = d;
+            nearestBand = b;
+          }
+        });
+        if (nearestBand) {
+          seedInitialOutbreak(nearestBand.id);
+          logEvent(`🎯 Seeded fresh outbreak directly into hearth of ${nearestBand.name}.`);
+        }
+      }
+    });
+
+    // Slider Event Listeners
+    slVirulence.addEventListener('input', (e) => {
+      params.virulence = e.target.value / 100;
+      valVirulence.innerText = params.virulence > 0.6 ? `Severe (${Math.round(params.virulence*100)}%)` : 
+                               params.virulence > 0.3 ? `Moderate (${Math.round(params.virulence*100)}%)` : 
+                               `Low/Mild (${Math.round(params.virulence*100)}%)`;
+    });
+
+    slShedDuration.addEventListener('input', (e) => {
+      params.shedDuration = parseInt(e.target.value);
+      valShedDuration.innerText = `${params.shedDuration} Days`;
+    });
+
+    slCapsid.addEventListener('input', (e) => {
+      params.capsidDurability = parseInt(e.target.value);
+      valCapsid.innerText = params.capsidDurability > 14 ? `High (${params.capsidDurability}d)` : `${params.capsidDurability} Days`;
+    });
+
+    slGathering.addEventListener('input', (e) => {
+      params.gatheringStrength = e.target.value / 100;
+      valGathering.innerText = params.gatheringStrength > 0.7 ? "Strong Mega-bands" : 
+                               params.gatheringStrength > 0.2 ? "Biannual (Normal)" : "Sparse Isolation";
+    });
+
+    slBirthRate.addEventListener('input', (e) => {
+      params.birthRateMultiplier = e.target.value / 10;
+      valBirthRate.innerText = `${params.birthRateMultiplier.toFixed(1)}x Rate`;
+    });
+
+    slBandCount.addEventListener('input', (e) => {
+      params.bandCount = parseInt(e.target.value);
+      valBandCount.innerText = `${params.bandCount} Bands`;
+      initSimulation();
+    });
+
+    // Presets Handlers
+    presetRhino.addEventListener('click', () => {
+      selectedPreset = 'rhino';
+      params.virulence = 0.15;
+      params.shedDuration = 16;
+      params.capsidDurability = 20;
+      params.gatheringStrength = 0.55;
+      
+      slVirulence.value = 15;
+      valVirulence.innerText = "Low/Mild (15%)";
+      slShedDuration.value = 16;
+      valShedDuration.innerText = "16 Days";
+      slCapsid.value = 20;
+      valCapsid.innerText = "High (20d)";
+      
+      presetDesc.innerHTML = `<strong>Rhinovirus Mode:</strong> Mild symptoms allow infected hunter-gatherers to keep roaming. High capsid resilience lets the virus linger on camp tools across isolated intervals.`;
+      
+      presetRhino.className = "flex flex-col text-left p-2.5 rounded-lg border border-amber-500/60 bg-amber-950/30 transition group";
+      presetFlu.className = "flex flex-col text-left p-2.5 rounded-lg border border-slate-800 bg-slate-900/40 hover:bg-rose-950/30 transition group";
+      
+      initSimulation();
+    });
+
+    presetFlu.addEventListener('click', () => {
+      selectedPreset = 'flu';
+      params.virulence = 0.85;
+      params.shedDuration = 5;
+      params.capsidDurability = 2; // Fragile enveloped lipid bilayer
+      params.gatheringStrength = 0.4;
+
+      slVirulence.value = 85;
+      valVirulence.innerText = "Severe (85%)";
+      slShedDuration.value = 5;
+      valShedDuration.innerText = "5 Days";
+      slCapsid.value = 2;
+      valCapsid.innerText = "2 Days (Enveloped)";
+
+      presetDesc.innerHTML = `<strong>Influenza Mode:</strong> Acute, high-virulence 'fast-burn'. Bedridden hosts stop travelling, shedding window is brief (5d), and fragile envelope quickly degrades on soil. Notice how it burns out in a single band!`;
+
+      presetFlu.className = "flex flex-col text-left p-2.5 rounded-lg border border-rose-500/60 bg-rose-950/30 transition group";
+      presetRhino.className = "flex flex-col text-left p-2.5 rounded-lg border border-slate-800 bg-slate-900/40 hover:bg-amber-950/30 transition group";
+
+      initSimulation();
+    });
+
+    presetAdeno.addEventListener('click', () => {
+      selectedPreset = 'adeno';
+      params.virulence = 0.10;
+      params.shedDuration = 32; // Very long intermittent shedding
+      params.capsidDurability = 25;
+      
+      slVirulence.value = 10;
+      valVirulence.innerText = "Minimal (10%)";
+      slShedDuration.value = 32;
+      valShedDuration.innerText = "32 Days (Persistent)";
+      slCapsid.value = 25;
+      valCapsid.innerText = "25 Days (Stable)";
+
+      presetDesc.innerHTML = `<strong>Adenovirus Mode:</strong> Minimal host impediment, durable double-stranded DNA capsid, and extremely long carrier states enable persistence even in ultra-sparse groups.`;
+      initSimulation();
+    });
+
+    // Action Buttons
+    btnTriggerGathering.addEventListener('click', () => {
+      seasonIndex = 0; // Force spring rendezvous
+      currentDay = 15;
+      logEvent(`🔥 Shamanic Gathering summoned! All nomadic bands moving toward the river confluence.`);
+    });
+
+    btnTriggerFreeze.addEventListener('click', () => {
+      seasonIndex = 3; // Force winter
+      currentDay = 275;
+      logEvent(`❄️ Sudden blizzard freeze! Bands retreat to isolated winter shelters.`);
+    });
+
+    btnSeedVariant.addEventListener('click', () => {
+      // Escape immunity with new serotype
+      let immuneHosts = humans.filter(h => h.state === 'R');
+      if (immuneHosts.length === 0) immuneHosts = humans;
+      const target = immuneHosts[Math.floor(Math.random() * immuneHosts.length)];
+      target.state = 'E';
+      target.daysInfected = 0;
+      target.serotype = (target.serotype || 1) + 1;
+      virusExtinctSince = null;
+      logEvent(`🧬 Variant Emergence: New serotype ${target.serotype} bypasses existing antibodies in ${bands[target.bandId].name}.`);
+    });
+
+    btnSeedRandom.addEventListener('click', () => {
+      const randHuman = humans[Math.floor(Math.random() * humans.length)];
+      randHuman.infect(1);
+      virusExtinctSince = null;
+      logEvent(`☣️ Foreign trade contact re-introduced pathogen into ${bands[randHuman.bandId].name}.`);
+    });
+
+    btnClearLog.addEventListener('click', () => {
+      eventLog.innerHTML = `<div class="text-slate-500 italic">Chronicle cleared.</div>`;
+    });
+
+    // Execution Loop Controls
+    btnPause.addEventListener('click', () => {
+      isPaused = !isPaused;
+      pauseBtnText.innerText = isPaused ? "Resume" : "Pause";
+      playIcon.innerHTML = isPaused ? '<polygon points="5 3 19 12 5 21 5 3"/>' : '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>';
+    });
+
+    btnStep.addEventListener('click', () => {
+      simulateDay();
+      draw();
+    });
+
+    btnSpeed.addEventListener('click', () => {
+      if (simSpeed === 1) { simSpeed = 2; btnSpeed.innerText = "2x"; }
+      else if (simSpeed === 2) { simSpeed = 4; btnSpeed.innerText = "4x"; }
+      else { simSpeed = 1; btnSpeed.innerText = "1x"; }
+    });
+
+    btnReset.addEventListener('click', () => {
+      initSimulation();
+    });
+
+    // Main Animation Loop
+    let lastTick = performance.now();
+    let tickAccumulator = 0;
+
+    function gameLoop(now) {
+      const dt = now - lastTick;
+      lastTick = now;
+
+      if (!isPaused) {
+        // Step simulation day based on speed (1 day every ~200ms at 1x)
+        const stepInterval = 220 / simSpeed;
+        tickAccumulator += dt;
+        while (tickAccumulator >= stepInterval) {
+          simulateDay();
+          tickAccumulator -= stepInterval;
+        }
+      }
+
+      draw();
+      requestAnimationFrame(gameLoop);
+    }
+
+    // Startup
+    window.onload = function () {
+      initSimulation();
+      requestAnimationFrame(gameLoop);
+    };
+  </script>
+</body>
+</html>
