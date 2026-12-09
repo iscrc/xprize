@@ -94,20 +94,26 @@
     <!-- Live Telemetry Counters -->
     <div class="flex items-center flex-wrap gap-3 font-mono-tech text-xs">
       <div class="px-2.5 py-1 rounded bg-slate-900/80 border border-slate-700/60 flex items-center gap-1.5">
-        <span class="text-slate-400">NODES:</span>
-        <span class="text-sky-400 font-bold">36 (6x6)</span>
+        <span class="text-slate-400">TOPOLOGY:</span>
+        <span class="text-sky-400 font-bold">6x6 RADIAL MESH</span>
       </div>
       <div class="px-2.5 py-1 rounded bg-slate-900/80 border border-slate-700/60 flex items-center gap-1.5">
-        <span class="text-slate-400">CONDUITS:</span>
-        <span id="stat-links" class="text-amber-400 font-bold">0</span>
+        <span class="text-slate-400">ACTIVE VEINS:</span>
+        <span id="stat-veins" class="text-cyan-400 font-bold">0</span>
+      </div>
+      <div class="px-2.5 py-1 rounded bg-slate-900/80 border border-slate-700/60 flex items-center gap-1.5">
+        <span class="text-slate-400">SINK EXPORTS:</span>
+        <span id="stat-exports" class="text-emerald-400 font-bold">0</span>
       </div>
       <div class="px-2.5 py-1 rounded bg-slate-900/80 border border-slate-700/60 flex items-center gap-1.5">
         <span class="text-slate-400">PLANT HEALTH:</span>
         <span id="stat-plant-health" class="text-emerald-400 font-bold">100%</span>
       </div>
       <div class="px-2.5 py-1 rounded bg-slate-900/80 border border-slate-700/60 flex items-center gap-1.5">
-        <span class="text-slate-400">FLEET REPAIRS:</span>
-        <span id="stat-repairs" class="text-purple-400 font-bold">0</span>
+        <span class="text-slate-400">REPAIRS / DISCOVERIES:</span>
+        <span id="stat-repairs" class="text-amber-400 font-bold">0</span>
+        <span class="text-slate-600">/</span>
+        <span id="stat-discoveries" class="text-cyan-400 font-bold">0</span>
       </div>
     </div>
 
@@ -117,6 +123,10 @@
         <i class="fa-solid fa-link text-sky-400"></i> <span id="connect-mode-label">LINK TOOL</span>
       </button>
 
+      <button id="btn-trigger-discovery" class="px-2.5 py-1.5 rounded bg-cyan-950/80 hover:bg-cyan-900 border border-cyan-500/50 text-cyan-300 text-xs transition" title="Dispatch Discovery Bots to scan outer source ring">
+        <i class="fa-solid fa-satellite-dish mr-1"></i> SCAN
+      </button>
+
       <button id="btn-pause" class="px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs transition">
         <i class="fa-solid fa-pause mr-1"></i> PAUSE
       </button>
@@ -124,14 +134,14 @@
       <div class="flex rounded bg-slate-900 p-0.5 border border-slate-700 text-xs">
         <button data-speed="1" class="speed-btn px-2 py-1 rounded bg-sky-600 text-white font-bold transition">1x</button>
         <button data-speed="2" class="speed-btn px-2 py-1 rounded text-slate-400 hover:text-white transition">2x</button>
-        <button data-speed="4" class="speed-btn px-2 py-1 rounded text-slate-400 hover:text-white transition">4x</button>
+        <button data-speed="5" class="speed-btn px-2 py-1 rounded text-slate-400 hover:text-white transition">5x</button>
       </div>
 
       <button id="btn-stress-random" class="px-2.5 py-1.5 rounded bg-rose-950/80 hover:bg-rose-900 border border-rose-500/50 text-rose-300 text-xs transition" title="Trigger random system failures">
         <i class="fa-solid fa-bolt mr-1"></i> FAULT
       </button>
 
-      <button id="btn-reset-view" class="px-2 py-1.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-300 text-xs" title="Reset Camera View">
+      <button id="btn-reset-view" class="px-2 py-1.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-300 text-xs" title="Center Radial View">
         <i class="fa-solid fa-crosshairs"></i>
       </button>
     </div>
@@ -143,10 +153,10 @@
     <div class="relative flex-1 h-full bg-[#060a10] overflow-hidden select-none">
       <canvas id="meshCanvas" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
 
-      <!-- Category Filter / Jump Bar (Top left) -->
+      <!-- Sector / Category Legend Bar (Top left) -->
       <div class="absolute top-3 left-3 z-10 flex flex-wrap gap-1 pointer-events-auto">
-        <div class="tech-panel p-1.5 rounded-lg flex items-center gap-1 text-[11px] font-mono-tech">
-          <span class="text-slate-400 px-1 font-bold">CATEGORIES:</span>
+        <div class="tech-panel p-1.5 rounded-lg flex flex-wrap items-center gap-1 text-[11px] font-mono-tech">
+          <span class="text-slate-400 px-1 font-bold">SECTOR STAGES:</span>
           <button data-cat="0" class="cat-pill px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40">1. Collection</button>
           <button data-cat="1" class="cat-pill px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">2. Refine</button>
           <button data-cat="2" class="cat-pill px-2 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-500/40">3. Merge</button>
@@ -158,9 +168,10 @@
 
       <!-- Canvas Interactive Hints -->
       <div class="absolute bottom-3 left-3 pointer-events-none tech-panel px-3 py-1.5 rounded text-[11px] font-mono-tech text-slate-400 z-10 space-y-0.5">
-        <div><i class="fa-solid fa-arrows-up-down-left-right text-sky-400 mr-1"></i> Drag to pan canvas • Mouse wheel / pinch to zoom</div>
-        <div><i class="fa-solid fa-hand-pointer text-amber-400 mr-1"></i> Click node to inspect, trigger jam, or dispatch emergency repair crew</div>
-        <div id="connect-hint" class="text-sky-300 font-semibold hidden"><i class="fa-solid fa-bolt mr-1"></i> LINK MODE ACTIVE: Click Source Node, then Target Node to bind conveyor pipeline.</div>
+        <div><i class="fa-solid fa-arrows-up-down-left-right text-sky-400 mr-1"></i> Drag to pan • Wheel to zoom • Outer Ring = Finite Veins (R=525) • Center = Exit Sink</div>
+        <div><i class="fa-solid fa-satellite-dish text-cyan-400 mr-1"></i> <span class="text-cyan-300 font-semibold">Cyan Discovery Bots</span> patrol the outer corridor to tap new veins when sources run out</div>
+        <div><i class="fa-solid fa-wrench text-amber-400 mr-1"></i> <span class="text-amber-300 font-semibold">Amber Repair Bots</span> traverse the inner mesh gathering multi-part repair kits</div>
+        <div id="connect-hint" class="text-sky-300 font-semibold hidden"><i class="fa-solid fa-bolt mr-1"></i> LINK MODE: Click Source Ring -> Node, Node -> Node, or Node -> Central Sink.</div>
       </div>
     </div>
 
@@ -168,13 +179,13 @@
     <aside class="w-80 md:w-96 tech-panel border-l border-sky-900/50 flex flex-col h-full z-10 font-mono-tech overflow-hidden">
       <!-- Tabs -->
       <div class="flex border-b border-slate-800 bg-slate-900/80 text-xs">
-        <button id="tab-btn-inspector" class="flex-1 py-2.5 px-3 border-b-2 border-sky-500 font-bold text-sky-400 text-center transition">
+        <button id="tab-btn-inspector" class="flex-1 py-2.5 px-2 border-b-2 border-sky-500 font-bold text-sky-400 text-center transition">
           <i class="fa-solid fa-sliders mr-1"></i> INSPECTOR
         </button>
-        <button id="tab-btn-fleet" class="flex-1 py-2.5 px-3 border-b-2 border-transparent text-slate-400 hover:text-slate-200 text-center transition">
-          <i class="fa-solid fa-truck-fast mr-1"></i> DRONE FLEET
+        <button id="tab-btn-fleet" class="flex-1 py-2.5 px-2 border-b-2 border-transparent text-slate-400 hover:text-slate-200 text-center transition">
+          <i class="fa-solid fa-robot mr-1"></i> BOT FLEETS
         </button>
-        <button id="tab-btn-settings" class="flex-1 py-2.5 px-3 border-b-2 border-transparent text-slate-400 hover:text-slate-200 text-center transition">
+        <button id="tab-btn-settings" class="flex-1 py-2.5 px-2 border-b-2 border-transparent text-slate-400 hover:text-slate-200 text-center transition">
           <i class="fa-solid fa-gear mr-1"></i> CONFIG
         </button>
       </div>
@@ -189,12 +200,65 @@
         <div id="inspector-content" class="space-y-4 hidden">
           <!-- Header card -->
           <div class="p-3 rounded-lg bg-slate-900/90 border border-slate-700/80 space-y-1 relative">
-            <span id="inspect-cat-badge" class="custom-badge bg-sky-950 text-sky-400 border border-sky-500/40">COLLECTION</span>
+            <div class="flex items-center justify-between">
+              <span id="inspect-cat-badge" class="custom-badge bg-sky-950 text-sky-400 border border-sky-500/40">COLLECTION</span>
+              <span id="inspect-sector-badge" class="text-[10px] text-slate-400 font-bold">SECTOR 01</span>
+            </div>
             <h3 id="inspect-name" class="text-base font-bold text-slate-100 uppercase">Iron Quarry</h3>
             <p id="inspect-desc" class="text-[11px] text-slate-400 leading-tight">Extracts crude ferromag ore veins.</p>
           </div>
 
-          <!-- Machine Health -->
+          <!-- Radial Ring & Sink Attachments -->
+          <div class="tech-panel p-3 rounded-lg space-y-2 border-cyan-500/30">
+            <div class="text-xs font-bold text-cyan-300 uppercase flex items-center justify-between">
+              <span>Outer Vein Tap &amp; Center Sink</span>
+              <i class="fa-solid fa-circle-nodes"></i>
+            </div>
+            <div id="inspect-vein-status" class="p-2 rounded bg-slate-950/90 border border-slate-800 text-[11px] space-y-1">
+              <div class="flex justify-between">
+                <span class="text-slate-400">Tethered Outer Vein:</span>
+                <span id="inspect-vein-id" class="text-cyan-300 font-bold">NONE</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-slate-400">Remaining Cycles:</span>
+                <span id="inspect-vein-cycles" class="text-emerald-400 font-bold">--</span>
+              </div>
+              <div class="w-full h-1.5 bg-slate-800 rounded overflow-hidden">
+                <div id="inspect-vein-bar" class="h-full bg-cyan-400 transition-all duration-300" style="width: 0%"></div>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2 pt-1">
+              <button id="btn-toggle-source-link" class="py-1.5 px-2 rounded border text-[11px] font-bold transition flex items-center justify-center gap-1">
+                <i class="fa-solid fa-ring"></i> <span id="label-source-link">Source Tap</span>
+              </button>
+              <button id="btn-toggle-sink-link" class="py-1.5 px-2 rounded border text-[11px] font-bold transition flex items-center justify-center gap-1">
+                <i class="fa-solid fa-bullseye"></i> <span id="label-sink-link">Center Sink</span>
+              </button>
+            </div>
+            <button id="btn-deplete-vein" class="w-full py-1 px-2 rounded bg-slate-800 hover:bg-rose-950/80 border border-slate-700 hover:border-rose-500/50 text-slate-300 hover:text-rose-300 text-[10px] transition">
+              <i class="fa-solid fa-ban mr-1"></i> Simulate Vein Exhaustion (Test Discovery Bot)
+            </button>
+          </div>
+
+          <!-- Multi-Input Production Recipe -->
+          <div class="tech-panel p-3 rounded-lg space-y-2 border-sky-500/30">
+            <div class="text-xs font-bold text-sky-300 uppercase flex items-center justify-between">
+              <span>Multi-Input Production Recipe</span>
+              <span class="text-[10px] text-slate-400">→ 1 OUTPUT</span>
+            </div>
+            <div id="inspect-prod-recipe-list" class="space-y-1.5 text-xs">
+              <!-- Populated via JS -->
+            </div>
+            <div class="pt-1 border-t border-slate-800 flex justify-between items-center text-[11px]">
+              <span class="text-slate-400">Finished Output Buffer:</span>
+              <span id="inspect-out-val" class="text-amber-300 font-bold">0 / 20</span>
+            </div>
+            <div class="w-full h-1.5 bg-slate-800 rounded overflow-hidden">
+              <div id="inspect-out-bar" class="h-full bg-amber-500 transition-all duration-300" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <!-- Machine Health & Throttle -->
           <div class="tech-panel p-3 rounded-lg space-y-2">
             <div class="flex justify-between items-center text-xs">
               <span class="text-slate-300">INTEGRITY &amp; WEAR:</span>
@@ -205,43 +269,25 @@
             </div>
             <div class="flex justify-between text-[10px] text-slate-500">
               <span id="inspect-status-text" class="text-emerald-400 font-bold">STATUS: NOMINAL RUNNING</span>
-              <span id="inspect-wear-text">Wear: 1.0x</span>
+              <span id="inspect-speed-text">Throttle: 1.0x</span>
             </div>
-          </div>
-
-          <!-- Input/Output Buffers -->
-          <div class="tech-panel p-3 rounded-lg space-y-2">
-            <div class="text-xs font-bold text-slate-300 uppercase">Buffer Logistics</div>
-            <div class="space-y-1.5 text-xs">
-              <div>
-                <div class="flex justify-between text-[11px] text-slate-400 mb-0.5">
-                  <span id="inspect-input-label">Input Buffer:</span>
-                  <span id="inspect-in-val" class="text-sky-300">0 / 20</span>
-                </div>
-                <div class="w-full h-1.5 bg-slate-800 rounded overflow-hidden">
-                  <div id="inspect-in-bar" class="h-full bg-sky-500 transition-all duration-300" style="width: 0%"></div>
-                </div>
+            <div class="pt-1">
+              <div class="flex justify-between text-[10px] text-slate-400 mb-1">
+                <span>NODE THROTTLE SPEED:</span>
+                <span id="inspect-throttle-val" class="text-sky-400 font-bold">1.0x</span>
               </div>
-              <div>
-                <div class="flex justify-between text-[11px] text-slate-400 mb-0.5">
-                  <span id="inspect-output-label">Output Stock:</span>
-                  <span id="inspect-out-val" class="text-amber-300">0 / 20</span>
-                </div>
-                <div class="w-full h-1.5 bg-slate-800 rounded overflow-hidden">
-                  <div id="inspect-out-bar" class="h-full bg-amber-500 transition-all duration-300" style="width: 0%"></div>
-                </div>
-              </div>
+              <input type="range" id="slider-node-speed" min="0.2" max="2.5" step="0.1" value="1.0" class="w-full">
             </div>
           </div>
 
           <!-- Multi-Stop Maintenance Recipe -->
           <div class="tech-panel p-3 rounded-lg space-y-2 border-amber-500/30">
             <div class="text-xs font-bold text-amber-400 uppercase flex items-center justify-between">
-              <span>Required Repair Bill of Materials</span>
+              <span>Repair Bill of Materials</span>
               <i class="fa-solid fa-list-check"></i>
             </div>
             <p class="text-[10px] text-slate-400 leading-tight">
-              Maintenance units must physically travel &amp; collect these specific components across the network to restore this machine:
+              Repair drones visit multiple supply nodes to collect these parts before servicing:
             </p>
             <div id="inspect-recipe-list" class="space-y-1 text-xs">
               <!-- Dynamically populated -->
@@ -251,7 +297,7 @@
           <!-- Interactive Direct Action Buttons -->
           <div class="space-y-2 pt-1">
             <button id="btn-inspect-dispatch" class="w-full py-2 px-3 rounded bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs transition flex items-center justify-center gap-1.5 shadow-md">
-              <i class="fa-solid fa-wrench"></i> Order Dedicated Service Drone
+              <i class="fa-solid fa-wrench"></i> Dispatch Dedicated Repair Drone
             </button>
             <div class="flex gap-2">
               <button id="btn-inspect-jam" class="flex-1 py-1.5 px-2 rounded bg-rose-950/80 hover:bg-rose-900 border border-rose-500/50 text-rose-300 text-xs transition">
@@ -265,27 +311,62 @@
         </div>
       </div>
 
-      <!-- TAB 2: ACTIVE DRONE FLEET & MULTI-STOP ITINERARIES -->
-      <div id="tab-view-fleet" class="flex-1 overflow-y-auto p-4 space-y-3 hidden">
-        <div class="flex justify-between items-center text-xs">
-          <span class="text-slate-300 font-bold uppercase">Autonomous Service Fleet</span>
-          <button id="btn-spawn-drone" class="px-2 py-1 rounded bg-sky-600 hover:bg-sky-500 text-white text-[11px] transition">
-            + Add Drone
-          </button>
+      <!-- TAB 2: ACTIVE DRONE FLEETS (DISCOVERY SCOUTS + REPAIR DRONES) -->
+      <div id="tab-view-fleet" class="flex-1 overflow-y-auto p-4 space-y-4 hidden">
+        <!-- Discovery Bot Fleet Section -->
+        <div class="space-y-2">
+          <div class="flex justify-between items-center text-xs">
+            <span class="text-cyan-300 font-bold uppercase flex items-center gap-1.5">
+              <i class="fa-solid fa-satellite-dish"></i> Discovery Scout Fleet
+            </span>
+            <button id="btn-spawn-scout" class="px-2 py-1 rounded bg-cyan-700 hover:bg-cyan-600 text-white text-[11px] transition">
+              + Add Scout
+            </button>
+          </div>
+          <p class="text-[10px] text-slate-400 leading-tight">
+            Patrols the annular space (R=415..510px) between the factory ring and outer source ring, tapping fresh raw veins whenever tethered sources run out.
+          </p>
+          <div id="fleet-scouts-container" class="space-y-2">
+            <!-- Discovery scouts populated via JS -->
+          </div>
         </div>
 
-        <div class="p-2.5 rounded bg-amber-950/20 border border-amber-500/30 text-[11px] text-slate-300 leading-tight">
-          <i class="fa-solid fa-route text-amber-400 mr-1"></i>
-          <strong>Multi-Stop Routing:</strong> When damage is detected, drones formulate a sequence of stops, flying directly to resource-supplying nodes to gather required parts before heading to the target.
-        </div>
+        <hr class="border-slate-800">
 
-        <div id="fleet-drones-container" class="space-y-2.5">
-          <!-- Drones cards populated via JS -->
+        <!-- Maintenance Repair Fleet Section -->
+        <div class="space-y-2">
+          <div class="flex justify-between items-center text-xs">
+            <span class="text-amber-300 font-bold uppercase flex items-center gap-1.5">
+              <i class="fa-solid fa-wrench"></i> Multi-Hop Repair Fleet
+            </span>
+            <button id="btn-spawn-drone" class="px-2 py-1 rounded bg-amber-600 hover:bg-amber-500 text-white text-[11px] transition">
+              + Add Repair Bot
+            </button>
+          </div>
+          <p class="text-[10px] text-slate-400 leading-tight">
+            Navigates interior mesh chords, gathering multi-part repair recipes across multiple nodes before restoring damaged stations.
+          </p>
+          <div id="fleet-drones-container" class="space-y-2">
+            <!-- Repair drones populated via JS -->
+          </div>
         </div>
       </div>
 
       <!-- TAB 3: NETWORK & WEAR SETTINGS -->
       <div id="tab-view-settings" class="flex-1 overflow-y-auto p-4 space-y-4 hidden">
+        <div class="tech-panel p-3 rounded-lg space-y-3">
+          <div class="flex justify-between items-center text-xs">
+            <span class="text-slate-300">OUTER VEIN RICHNESS (CYCLES):</span>
+            <span id="settings-vein-val" class="text-cyan-400 font-bold">18 cycles</span>
+          </div>
+          <input type="range" id="slider-vein-richness" min="6" max="40" step="2" value="18" class="w-full">
+          <div class="flex justify-between text-[10px] text-slate-500">
+            <span>SCARCE (6)</span>
+            <span>STANDARD (18)</span>
+            <span>ABUNDANT (40)</span>
+          </div>
+        </div>
+
         <div class="tech-panel p-3 rounded-lg space-y-3">
           <div class="flex justify-between items-center text-xs">
             <span class="text-slate-300">WEAR &amp; TEAR MULTIPLIER:</span>
@@ -303,10 +384,10 @@
           <div class="text-xs font-bold text-slate-300 uppercase">Topology Presets</div>
           <div class="space-y-1.5">
             <button id="btn-preset-dense" class="w-full py-1.5 px-3 rounded bg-slate-800 hover:bg-slate-700 text-sky-400 text-xs text-left border border-slate-700 transition">
-              <i class="fa-solid fa-diagram-project mr-1.5"></i> High-Density Inter-Mesh
+              <i class="fa-solid fa-diagram-project mr-1.5"></i> Radial Sector Mesh + Source/Sink
             </button>
             <button id="btn-preset-pipeline" class="w-full py-1.5 px-3 rounded bg-slate-800 hover:bg-slate-700 text-amber-400 text-xs text-left border border-slate-700 transition">
-              <i class="fa-solid fa-arrows-split-up-and-left mr-1.5"></i> Staged Cascading Pipelines
+              <i class="fa-solid fa-arrows-split-up-and-left mr-1.5"></i> 6 Independent Sector Arcs
             </button>
             <button id="btn-preset-clear" class="w-full py-1.5 px-3 rounded bg-rose-950/60 hover:bg-rose-900/80 text-rose-300 text-xs text-left border border-rose-500/30 transition">
               <i class="fa-solid fa-trash mr-1.5"></i> Clear All Conduits
@@ -317,9 +398,12 @@
         <div class="tech-panel p-3 rounded-lg space-y-2">
           <div class="text-xs font-bold text-slate-300 uppercase">Network Statistics</div>
           <div class="space-y-1 text-xs text-slate-400">
+            <div class="flex justify-between"><span>Total Sink Exports:</span> <span id="metric-exports" class="text-emerald-400 font-bold">0</span></div>
+            <div class="flex justify-between"><span>Active Outer Veins:</span> <span id="metric-source-links" class="text-cyan-400">0</span></div>
+            <div class="flex justify-between"><span>Depleted Veins:</span> <span id="metric-depleted-veins" class="text-slate-500">0</span></div>
             <div class="flex justify-between"><span>Total In-Transit Payloads:</span> <span id="metric-payloads" class="text-slate-200">0</span></div>
             <div class="flex justify-between"><span>Active Critical Jams:</span> <span id="metric-broken" class="text-rose-400">0</span></div>
-            <div class="flex justify-between"><span>Drones Roaming:</span> <span id="metric-drones-count" class="text-amber-400">0</span></div>
+            <div class="flex justify-between"><span>Scouts / Repair Bots:</span> <span id="metric-drones-count" class="text-amber-400">0 / 0</span></div>
           </div>
         </div>
       </div>
@@ -329,15 +413,21 @@
   <!-- APPLICATION SCRIPTS -->
   <script>
     /* =========================================================================
-       1. DATA DEFINITIONS: 6 CATEGORIES x 6 VARIATIONS (36 NODES)
+       1. RADIAL GEOMETRY CONSTANTS & 6 CATEGORIES x 6 SECTORS (36 NODES)
        ========================================================================= */
+    const NODE_RING_RADIUS = 355;
+    const SCOUT_CORRIDOR_INNER = 415;
+    const SCOUT_CORRIDOR_OUTER = 505;
+    const SOURCE_RING_RADIUS = 525;
+    const SINK_RADIUS = 72;
+
     const CATEGORIES = [
-      { id: 0, name: 'Resource Collection', code: 'COLLECT', color: '#eab308', itemColor: '#facc15', shape: 'rock' },
-      { id: 1, name: 'Refinement',          code: 'REFINE',  color: '#06b6d4', itemColor: '#22d3ee', shape: 'ingot' },
-      { id: 2, name: 'Merging & Blending',  code: 'MERGE',   color: '#3b82f6', itemColor: '#60a5fa', shape: 'flask' },
-      { id: 3, name: 'Geometry Shaping',    code: 'SHAPE',   color: '#a855f7', itemColor: '#c084fc', shape: 'plate' },
-      { id: 4, name: 'Precision Detail',    code: 'DETAIL',  color: '#ec4899', itemColor: '#f472b6', shape: 'chip' },
-      { id: 5, name: 'Final Assembly',      code: 'ASSEMBLE',color: '#10b981', itemColor: '#34d399', shape: 'mech' }
+      { id: 0, name: 'Resource Collection', code: 'COLLECT', color: '#eab308', itemColor: '#facc15', shape: 'rock',  unitName: 'Raw Ore' },
+      { id: 1, name: 'Refinement',          code: 'REFINE',  color: '#06b6d4', itemColor: '#22d3ee', shape: 'ingot', unitName: 'Pure Ingot' },
+      { id: 2, name: 'Merging & Blending',  code: 'MERGE',   color: '#3b82f6', itemColor: '#60a5fa', shape: 'flask', unitName: 'Alloy Blend' },
+      { id: 3, name: 'Geometry Shaping',    code: 'SHAPE',   color: '#a855f7', itemColor: '#c084fc', shape: 'plate', unitName: 'Shaped Frame' },
+      { id: 4, name: 'Precision Detail',    code: 'DETAIL',  color: '#ec4899', itemColor: '#f472b6', shape: 'chip',  unitName: 'Micro-Circuit' },
+      { id: 5, name: 'Final Assembly',      code: 'ASSEMBLE',color: '#10b981', itemColor: '#34d399', shape: 'mech',  unitName: 'Assembly Unit' }
     ];
 
     const VARIATION_NAMES = [
@@ -397,88 +487,204 @@
       ]
     ];
 
-    // Build the 36 Nodes array
+    // Build the 36 Nodes arranged around the circle in 6 repeating sectors of 6 categories
     const nodes = [];
     let nodeIdCounter = 0;
 
-    for (let c = 0; c < 6; c++) {
-      for (let v = 0; v < 6; v++) {
-        const id = `node_${c}_${v}`;
+    for (let s = 0; s < 6; s++) {
+      for (let c = 0; c < 6; c++) {
+        const id = `node_${c}_${s}`;
         const catInfo = CATEGORIES[c];
-        const varInfo = VARIATION_NAMES[c][v];
+        const varInfo = VARIATION_NAMES[c][s];
 
-        // Determine specific repair bill of materials: needs resources from lower/peer stages
-        // Example: To repair a Cat 3 Shaping machine, we might need 2 refined items (Cat 1) + 1 merged alloy (Cat 2)
+        // Multi-Input Production Recipe (takes multiple specific inputs to produce 1 output)
+        const productionRecipe = [];
+        if (c === 0) {
+          // Collection extracts directly from planetary crust / outer ring
+          productionRecipe.push({ type: 'crust', count: 1, label: 'Crustal Feedstock' });
+        } else if (c === 1) {
+          // Refinement combines 2 Raw Ores + 1 Outer Ring Source Feedstock per Pure Ingot
+          productionRecipe.push({ type: 'cat', cat: 0, count: 2, label: 'Raw Ore' });
+          productionRecipe.push({ type: 'source', count: 1, label: 'Outer Vein Feed' });
+        } else {
+          // Stages 2..5 require multiple items from two distinct upstream categories
+          const primaryCat = c - 1;
+          const secondaryCat = (c === 2) ? 0 : (c - 2);
+          productionRecipe.push({ type: 'cat', cat: primaryCat, count: 2, label: CATEGORIES[primaryCat].unitName });
+          productionRecipe.push({ type: 'cat', cat: secondaryCat, count: 1, label: CATEGORIES[secondaryCat].unitName });
+        }
+
+        // Multi-Stop Maintenance Repair Recipe
         const repairRecipe = [];
         if (c === 0) {
-          repairRecipe.push({ cat: 0, count: 2, label: 'Raw Minerals' });
+          repairRecipe.push({ cat: 0, count: 2, label: 'Raw Ore' });
         } else {
-          // Requires 1 or 2 items from preceding stages
           const prev1 = Math.max(0, c - 1);
-          repairRecipe.push({ cat: prev1, count: 1 + (v % 2), label: `${CATEGORIES[prev1].name} Stock` });
+          repairRecipe.push({ cat: prev1, count: 1 + (s % 2), label: CATEGORIES[prev1].unitName });
           if (c > 1) {
-            const prev2 = (c + v) % (c);
-            repairRecipe.push({ cat: prev2, count: 1, label: `${CATEGORIES[prev2].name} Part` });
+            const prev2 = (c + s) % c;
+            repairRecipe.push({ cat: prev2, count: 1, label: CATEGORIES[prev2].unitName });
           }
         }
+
+        // Seed initial multi-input inventory so production starts smoothly
+        const inputInventory = {};
+        productionRecipe.forEach(req => {
+          if (req.type === 'cat') inputInventory[req.cat] = req.count * 2;
+          if (req.type === 'source') inputInventory['source'] = 2;
+        });
 
         nodes.push({
           id,
           index: nodeIdCounter++,
+          sector: s,
           cat: c,
-          varIndex: v,
+          varIndex: s,
           name: varInfo.name,
           desc: varInfo.desc,
           catName: catInfo.name,
           catCode: catInfo.code,
+          unitName: catInfo.unitName,
           color: catInfo.color,
           itemColor: catInfo.itemColor,
           shape: catInfo.shape,
 
-          // Coordinates in virtual canvas space
+          // Polar & Cartesian coordinates around (0,0)
+          angle: 0,
           x: 0,
           y: 0,
-          radius: 28,
+          radius: 23,
 
           // Operational Stats
           health: 100,
           isBroken: false,
           speed: 1.0,
           progress: 0,
-          inBuffer: c === 0 ? 999 : 2,
-          outBuffer: 4,
+          productionRecipe,
+          inputInventory,
+          outBuffer: 3,
           maxBuffer: 20,
           totalOutput: 0,
           repairRecipe,
 
-          // Links
-          outgoing: [], // Array of target node IDs
-          incoming: []  // Array of source node IDs
+          // Outer Source Vein & Sink Attachments + Node Links
+          attachedToSource: false,
+          tetheredVeinId: null,
+          needsNewVein: false,
+          attachedToSink: false,
+          sourceFeedTimer: Math.random() * 1.2,
+          outgoing: [],
+          incoming: []
         });
       }
     }
 
-    // Helper map
     const nodeMap = new Map();
     nodes.forEach(n => nodeMap.set(n.id, n));
 
-    // Dynamic Conduits list: { id, from: 'id', to: 'id' }
+    let sourceVeins = [];
+    let veinRichnessSetting = 18;
     let conduits = [];
-
-    // Conveyor payload items: { id, fromId, toId, progress, speed, color, shape }
     let payloads = [];
-
-    // Spark & laser visual particles
     let particles = [];
+    let totalSinkExports = 0;
+    let totalDiscoveries = 0;
+    let sinkPulse = 0;
+    let highlightedCategory = null;
 
     /* =========================================================================
-       2. REPAIR DRONES FLEET (MULTI-STOP LOGISTICS ITINERARY)
+       2. OUTER SOURCE VEINS & DUAL AUTONOMOUS BOT FLEETS (DISCOVERY + REPAIR)
        ========================================================================= */
+    let veinIdCounter = 1;
+    function initSourceVeins() {
+      sourceVeins = [];
+      const totalSlots = 24;
+      for (let i = 0; i < totalSlots; i++) {
+        const angle = -Math.PI / 2 + (i * Math.PI * 2) / totalSlots;
+        const maxCycles = veinRichnessSetting + ((i % 3) * 3 - 3);
+        sourceVeins.push({
+          id: `VEIN-${String(veinIdCounter++).padStart(2, '0')}`,
+          angle,
+          x: Math.cos(angle) * SOURCE_RING_RADIUS,
+          y: Math.sin(angle) * SOURCE_RING_RADIUS,
+          maxCycles,
+          remainingCycles: maxCycles,
+          depleted: false,
+          tetheredNodeId: null,
+          scanPulse: 0
+        });
+      }
+    }
+
+    function spawnFreshVeinNear(targetAngle) {
+      // Find an angle on the outer ring not too close to existing active veins
+      let bestAngle = targetAngle + (Math.random() - 0.5) * 0.45;
+      for (let attempt = 0; attempt < 16; attempt++) {
+        const candidate = targetAngle + ((attempt % 2 === 0 ? 1 : -1) * (0.14 + attempt * 0.12));
+        const tooClose = sourceVeins.some(v => !v.depleted && Math.abs(normalizeAngle(v.angle - candidate)) < 0.13);
+        if (!tooClose) {
+          bestAngle = candidate;
+          break;
+        }
+      }
+      const maxCycles = veinRichnessSetting + Math.floor(Math.random() * 5);
+      const newVein = {
+        id: `VEIN-${String(veinIdCounter++).padStart(2, '0')}`,
+        angle: bestAngle,
+        x: Math.cos(bestAngle) * SOURCE_RING_RADIUS,
+        y: Math.sin(bestAngle) * SOURCE_RING_RADIUS,
+        maxCycles,
+        remainingCycles: maxCycles,
+        depleted: false,
+        tetheredNodeId: null,
+        scanPulse: 1.0
+      };
+      sourceVeins.push(newVein);
+      // Prune very old depleted veins if array grows large
+      if (sourceVeins.length > 42) {
+        const oldIdx = sourceVeins.findIndex(v => v.depleted && !v.tetheredNodeId);
+        if (oldIdx !== -1) sourceVeins.splice(oldIdx, 1);
+      }
+      return newVein;
+    }
+
+    function normalizeAngle(a) {
+      while (a > Math.PI) a -= Math.PI * 2;
+      while (a < -Math.PI) a += Math.PI * 2;
+      return a;
+    }
+
+    // A. Discovery Scout Fleet (moves in annular space R = 415..505 between nodes & outer ring)
+    let scoutCounter = 1;
+    const discoveryBots = [
+      createDiscoveryBot(1, 0),
+      createDiscoveryBot(2, (Math.PI * 2) / 3),
+      createDiscoveryBot(3, (Math.PI * 4) / 3)
+    ];
+
+    function createDiscoveryBot(idNum, startAngle) {
+      const r = (SCOUT_CORRIDOR_INNER + SCOUT_CORRIDOR_OUTER) * 0.5;
+      return {
+        id: `SCT-${String(idNum).padStart(2, '0')}`,
+        angle: startAngle,
+        radius: r,
+        x: Math.cos(startAngle) * r,
+        y: Math.sin(startAngle) * r,
+        state: 'patrolling', // 'patrolling' | 'seeking_vein' | 'drilling_tap'
+        targetNodeId: null,
+        targetVeinId: null,
+        scanTimer: 0,
+        sonarWave: 0,
+        activeTaskDesc: 'Patrolling Outer Corridor'
+      };
+    }
+
+    // B. Multi-Hop Repair Drone Fleet (operates inside R < 355 across the 36-node mesh)
     let droneCounter = 1;
     const drones = [
-      createDrone(1, nodes[0].x, nodes[0].y),
-      createDrone(2, nodes[12].x, nodes[12].y),
-      createDrone(3, nodes[24].x, nodes[24].y)
+      createDrone(1, 130, 0),
+      createDrone(2, -65, 112),
+      createDrone(3, -65, -112)
     ];
 
     function createDrone(idNum, startX, startY) {
@@ -486,45 +692,66 @@
         id: `DRN-${String(idNum).padStart(2, '0')}`,
         x: startX || 0,
         y: startY || 0,
-        state: 'idle', // 'idle' | 'routing_gather' | 'traveling_to_target' | 'repairing'
-        targetNodeId: null, // Node that needs the repair
-        itinerary: [],      // Queue of stop nodes: [ { nodeId, neededCat, neededCount, purpose: 'collect'|'repair' } ]
+        state: 'idle',
+        targetNodeId: null,
+        itinerary: [],
         currentLegIndex: 0,
-        cargo: {},          // { [catId]: count }
-        activeTaskDesc: 'Patrolling sector',
-        toolAngle: 0,
+        cargo: {},
+        activeTaskDesc: 'Orbiting Central Core',
+        toolAngle: (idNum * Math.PI * 2) / 3,
         repairTimer: 0
       };
     }
 
     /* =========================================================================
-       3. TOPOLOGY & MESH CONNECTIONS INITIALIZATION
+       3. RADIAL CIRCULAR POSITIONING & MULTI-INPUT RING/SINK TOPOLOGY
        ========================================================================= */
-    function positionNodesInGrid() {
-      // 6 Columns (Categories) x 6 Rows (Variations)
-      const colWidth = 260;
-      const rowHeight = 120;
-      const startX = 140;
-      const startY = 110;
+    function positionNodesInCircle() {
+      const totalNodes = 36;
+      const angleStep = (Math.PI * 2) / totalNodes;
+      const startAngle = -Math.PI / 2;
 
       nodes.forEach(node => {
-        // Add subtle staggered offsets for organic industrial appearance
-        const stagger = (node.varIndex % 2 === 0) ? -15 : 15;
-        node.x = startX + node.cat * colWidth + stagger;
-        node.y = startY + node.varIndex * rowHeight;
+        const ringSlot = node.sector * 6 + node.cat;
+        const theta = startAngle + ringSlot * angleStep;
+        node.angle = theta;
+        node.x = Math.cos(theta) * NODE_RING_RADIUS;
+        node.y = Math.sin(theta) * NODE_RING_RADIUS;
       });
+    }
 
-      // Update initial drone positions
-      drones.forEach((d, i) => {
-        const anchorNode = nodes[i * 7] || nodes[0];
-        d.x = anchorNode.x;
-        d.y = anchorNode.y;
-      });
+    function attachNodeToNearestVein(node) {
+      node.attachedToSource = true;
+      node.needsNewVein = false;
+      // Release old vein if any
+      if (node.tetheredVeinId) {
+        const oldV = sourceVeins.find(v => v.id === node.tetheredVeinId);
+        if (oldV && oldV.tetheredNodeId === node.id) oldV.tetheredNodeId = null;
+      }
+
+      // Find closest untethered active vein
+      let candidates = sourceVeins.filter(v => !v.depleted && !v.tetheredNodeId);
+      if (candidates.length === 0) {
+        candidates = [spawnFreshVeinNear(node.angle)];
+      }
+      candidates.sort((a, b) => Math.abs(normalizeAngle(a.angle - node.angle)) - Math.abs(normalizeAngle(b.angle - node.angle)));
+      const chosen = candidates[0];
+      chosen.tetheredNodeId = node.id;
+      node.tetheredVeinId = chosen.id;
+    }
+
+    function detachNodeFromSource(node) {
+      node.attachedToSource = false;
+      node.needsNewVein = false;
+      if (node.tetheredVeinId) {
+        const v = sourceVeins.find(item => item.id === node.tetheredVeinId);
+        if (v && v.tetheredNodeId === node.id) v.tetheredNodeId = null;
+        node.tetheredVeinId = null;
+      }
     }
 
     function addConduit(fromId, toId) {
       if (fromId === toId) return;
-      // Prevent duplicates
       const exists = conduits.some(c => c.from === fromId && c.to === toId);
       if (exists) return;
 
@@ -545,131 +772,244 @@
       nodes.forEach(n => {
         n.outgoing = n.outgoing.filter(id => id !== nodeId);
         n.incoming = n.incoming.filter(id => id !== nodeId);
+        if (n.id === nodeId) {
+          detachNodeFromSource(n);
+          n.attachedToSink = false;
+        }
       });
     }
 
     function generateHighDensityMesh() {
       conduits = [];
+      initSourceVeins();
+
       nodes.forEach(n => {
         n.outgoing = [];
         n.incoming = [];
+        n.tetheredVeinId = null;
+        n.attachedToSource = false;
+        n.needsNewVein = false;
+        // Final Assembly nodes (cat === 5) export finished goods inward to the Central Sink
+        n.attachedToSink = (n.cat === 5);
       });
 
-      // 1. Primary forward progression: Connect each node in Cat C to 2 or 3 nodes in Cat C+1
-      for (let c = 0; c < 5; c++) {
-        const currentCol = nodes.filter(n => n.cat === c);
-        const nextCol = nodes.filter(n => n.cat === c + 1);
+      // Refinement nodes (cat === 1) tether to depletable outer veins
+      nodes.filter(n => n.cat === 1).forEach(n => attachNodeToNearestVein(n));
 
-        currentCol.forEach((src, v) => {
-          // Connect to direct peer and neighbors
-          const target1 = nextCol[v % nextCol.length];
-          const target2 = nextCol[(v + 1) % nextCol.length];
-          addConduit(src.id, target1.id);
-          addConduit(src.id, target2.id);
+      // Wire multi-input pipelines across all 6 sectors so every stage receives both required input types
+      for (let s = 0; s < 6; s++) {
+        const nextS = (s + 1) % 6;
+        const prevS = (s + 5) % 6;
 
-          // Occasional diagonal link
-          if (v % 2 === 0) {
-            const target3 = nextCol[(v + 4) % nextCol.length];
-            addConduit(src.id, target3.id);
-          }
-        });
+        // Primary sequential chain within sector: 0 -> 1 -> 2 -> 3 -> 4 -> 5
+        for (let c = 0; c < 5; c++) {
+          addConduit(`node_${c}_${s}`, `node_${c + 1}_${s}`);
+        }
+
+        // Extra Collection -> Refinement feed (Refinement requires 2x Raw Ore + 1x Outer Vein)
+        addConduit(`node_0_${nextS}`, `node_1_${s}`);
+
+        // Merging (cat 2) requires 2x Pure Ingot (cat 1) + 1x Raw Ore (cat 0)
+        addConduit(`node_0_${s}`, `node_2_${s}`);
+        addConduit(`node_1_${prevS}`, `node_2_${s}`);
+
+        // Shaping (cat 3) requires 2x Alloy Blend (cat 2) + 1x Pure Ingot (cat 1)
+        addConduit(`node_1_${s}`, `node_3_${s}`);
+        addConduit(`node_2_${nextS}`, `node_3_${s}`);
+
+        // Detail (cat 4) requires 2x Shaped Frame (cat 3) + 1x Alloy Blend (cat 2)
+        addConduit(`node_2_${s}`, `node_4_${s}`);
+        addConduit(`node_3_${prevS}`, `node_4_${s}`);
+
+        // Assembly (cat 5) requires 2x Micro-Circuit (cat 4) + 1x Shaped Frame (cat 3)
+        addConduit(`node_3_${s}`, `node_5_${s}`);
+        addConduit(`node_4_${nextS}`, `node_5_${s}`);
       }
-
-      // 2. Cross-category inter-mesh and feedback links (e.g. from Shaping back to Merging, or Assembly to Detail)
-      addConduit(nodes[20].id, nodes[8].id);  // Shaping -> Refine feedback
-      addConduit(nodes[26].id, nodes[14].id); // Detail -> Merge feedback
-      addConduit(nodes[32].id, nodes[18].id); // Assembly -> Shape feedback
-      addConduit(nodes[3].id, nodes[14].id);  // Collection direct hop to Merging
-      addConduit(nodes[9].id, nodes[24].id);  // Refine direct hop to Detail
     }
 
     function generateLinearPipelinePreset() {
       conduits = [];
+      initSourceVeins();
       nodes.forEach(n => {
         n.outgoing = [];
         n.incoming = [];
+        n.tetheredVeinId = null;
+        n.attachedToSource = false;
+        n.attachedToSink = (n.cat === 5);
       });
+      nodes.filter(n => n.cat === 1).forEach(n => attachNodeToNearestVein(n));
 
-      // Direct 1-to-1 parallel streams
-      for (let v = 0; v < 6; v++) {
+      for (let s = 0; s < 6; s++) {
         for (let c = 0; c < 5; c++) {
-          const from = nodes.find(n => n.cat === c && n.varIndex === v);
-          const to = nodes.find(n => n.cat === c + 1 && n.varIndex === v);
-          if (from && to) addConduit(from.id, to.id);
+          addConduit(`node_${c}_${s}`, `node_${c + 1}_${s}`);
         }
+        // Secondary multi-input bypasses within the same sector
+        addConduit(`node_0_${s}`, `node_2_${s}`);
+        addConduit(`node_1_${s}`, `node_3_${s}`);
+        addConduit(`node_2_${s}`, `node_4_${s}`);
+        addConduit(`node_3_${s}`, `node_5_${s}`);
       }
     }
 
     /* =========================================================================
-       4. SIMULATION ENGINE: PROCESS, WEAR & CONVEYORS
+       4. SIMULATION ENGINE: DEPLETABLE VEINS, MULTI-INPUT RECIPES, & BOTS
        ========================================================================= */
     let simSpeed = 1.0;
     let isPaused = false;
     let globalWearMult = 1.0;
     let totalFleetRepairs = 0;
 
+    function getTotalInputCount(node) {
+      return Object.values(node.inputInventory).reduce((sum, v) => sum + v, 0);
+    }
+
+    function hasRequiredProductionInputs(node) {
+      for (const req of node.productionRecipe) {
+        if (req.type === 'crust') continue;
+        if (req.type === 'source') {
+          if ((node.inputInventory['source'] || 0) < req.count) return false;
+        } else if (req.type === 'cat') {
+          if ((node.inputInventory[req.cat] || 0) < req.count) return false;
+        }
+      }
+      return true;
+    }
+
+    function consumeProductionInputs(node) {
+      for (const req of node.productionRecipe) {
+        if (req.type === 'source') {
+          node.inputInventory['source'] = Math.max(0, (node.inputInventory['source'] || 0) - req.count);
+        } else if (req.type === 'cat') {
+          node.inputInventory[req.cat] = Math.max(0, (node.inputInventory[req.cat] || 0) - req.count);
+        }
+      }
+    }
+
+    function nodeNeedsInputCategory(node, inputKey) {
+      // Check if this node's recipe uses this inputKey and has room for more
+      const req = node.productionRecipe.find(r => (r.type === 'source' && inputKey === 'source') || (r.type === 'cat' && r.cat === inputKey));
+      if (!req) {
+        // Allow user-wired custom conduits to deliver into a general buffer up to 6 units
+        return (node.inputInventory[inputKey] || 0) < 6;
+      }
+      return (node.inputInventory[inputKey] || 0) < req.count * 3;
+    }
+
     function updateSimulation(dt) {
       if (isPaused) return;
       const effectiveDt = dt * simSpeed;
+      sinkPulse = Math.max(0, sinkPulse - effectiveDt * 2.5);
 
-      // A. Machine degradation and manufacturing
+      sourceVeins.forEach(v => {
+        if (v.scanPulse > 0) v.scanPulse = Math.max(0, v.scanPulse - effectiveDt * 1.4);
+      });
+
+      // A. Depletable Outer Vein Extraction, Machine Wear, and Multi-Input Manufacturing
       nodes.forEach(node => {
-        // Natural wear if machine is functional
+        // 1. Depletable Outer Source Vein extraction
+        if (node.attachedToSource && !node.isBroken) {
+          const vein = sourceVeins.find(v => v.id === node.tetheredVeinId);
+          if (!vein || vein.depleted || vein.remainingCycles <= 0) {
+            if (vein && !vein.depleted) {
+              vein.depleted = true;
+              vein.remainingCycles = 0;
+              vein.tetheredNodeId = null;
+            }
+            node.tetheredVeinId = null;
+            node.needsNewVein = true;
+          } else if ((node.inputInventory['source'] || 0) < 4) {
+            node.sourceFeedTimer += effectiveDt * node.speed;
+            if (node.sourceFeedTimer >= 1.15) {
+              node.sourceFeedTimer = 0;
+              vein.remainingCycles = Math.max(0, vein.remainingCycles - 1);
+              if (vein.remainingCycles === 0) {
+                vein.depleted = true;
+                vein.tetheredNodeId = null;
+                node.tetheredVeinId = null;
+                node.needsNewVein = true;
+                spawnSparks(vein.x, vein.y, 14, '#94a3b8');
+              }
+              payloads.push({
+                id: Math.random().toString(),
+                kind: 'source_to_node',
+                fromX: vein.x,
+                fromY: vein.y,
+                toId: node.id,
+                inputKey: 'source',
+                progress: 0,
+                speed: 0.85,
+                color: '#22d3ee',
+                shape: 'rock'
+              });
+            }
+          }
+        }
+
+        // 2. Natural wear if machine is functional
         if (!node.isBroken) {
-          const wearDelta = 0.035 * node.speed * globalWearMult * effectiveDt;
+          const wearDelta = 0.032 * node.speed * globalWearMult * effectiveDt;
           node.health = Math.max(0, node.health - wearDelta);
 
           if (node.health <= 0) {
             node.health = 0;
             node.isBroken = true;
             spawnSparks(node.x, node.y, 20, '#ef4444');
-            // Check if any drone can respond
             dispatchDroneForNode(node.id);
           }
         }
 
-        // Operation progress
-        const isMiner = node.cat === 0;
-        const hasInput = isMiner ? true : (node.inBuffer > 0);
+        // 3. Multi-Input Production Progress
+        const hasInputs = hasRequiredProductionInputs(node);
         const hasOutSpace = node.outBuffer < node.maxBuffer;
         const operational = !node.isBroken && node.health > 5;
 
-        if (hasInput && hasOutSpace && operational) {
-          const efficiency = Math.max(0.2, node.health / 100);
-          node.progress += 0.45 * node.speed * efficiency * effectiveDt;
+        if (hasInputs && hasOutSpace && operational) {
+          const efficiency = Math.max(0.25, node.health / 100);
+          node.progress += 0.52 * node.speed * efficiency * effectiveDt;
 
           if (node.progress >= 1.0) {
             node.progress = 0;
-            if (!isMiner) node.inBuffer = Math.max(0, node.inBuffer - 1);
+            consumeProductionInputs(node);
             node.outBuffer = Math.min(node.maxBuffer, node.outBuffer + 1);
             node.totalOutput++;
 
-            // Tiny mechanical discharge spark
             if (Math.random() < 0.25) {
               spawnSparks(node.x, node.y, 2, node.color);
             }
           }
         }
 
-        // Forward conveyor dispatch: send output to connected nodes that have buffer space
-        if (node.outBuffer > 0 && node.outgoing.length > 0) {
-          // Find an outgoing node with lowest buffer
-          const targets = node.outgoing
-            .map(id => nodeMap.get(id))
-            .filter(t => t && t.inBuffer < t.maxBuffer);
+        // 4. Forward conveyor dispatch: prioritize downstream nodes that need this category
+        if (node.outBuffer > 0) {
+          const allTargets = node.outgoing.map(id => nodeMap.get(id)).filter(Boolean);
+          const hungryTargets = allTargets.filter(t => nodeNeedsInputCategory(t, node.cat));
 
-          if (targets.length > 0) {
-            // Select least filled target
-            targets.sort((a, b) => a.inBuffer - b.inBuffer);
-            const target = targets[0];
+          if (node.attachedToSink && (hungryTargets.length === 0 || node.outBuffer >= 2)) {
+            node.outBuffer--;
+            payloads.push({
+              id: Math.random().toString(),
+              kind: 'node_to_sink',
+              fromId: node.id,
+              toX: 0,
+              toY: 0,
+              progress: 0,
+              speed: 0.7,
+              color: node.itemColor,
+              shape: node.shape
+            });
+          } else if (hungryTargets.length > 0) {
+            hungryTargets.sort((a, b) => (a.inputInventory[node.cat] || 0) - (b.inputInventory[node.cat] || 0));
+            const target = hungryTargets[0];
 
             node.outBuffer--;
             payloads.push({
               id: Math.random().toString(),
+              kind: 'node_to_node',
               fromId: node.id,
               toId: target.id,
+              inputKey: node.cat,
               progress: 0,
-              speed: 0.35 + Math.random() * 0.1,
+              speed: 0.52 + Math.random() * 0.1,
               color: node.itemColor,
               shape: node.shape
             });
@@ -677,24 +1017,34 @@
         }
       });
 
-      // B. Update Conveyor Payloads along conduits
+      // B. Update Conveyor Payloads
       for (let i = payloads.length - 1; i >= 0; i--) {
         const p = payloads[i];
         p.progress += p.speed * effectiveDt;
 
         if (p.progress >= 1.0) {
-          const target = nodeMap.get(p.toId);
-          if (target) {
-            target.inBuffer = Math.min(target.maxBuffer, target.inBuffer + 1);
+          if (p.kind === 'node_to_sink') {
+            totalSinkExports++;
+            sinkPulse = 1.0;
+            spawnSparks(0, 0, 5, p.color);
+          } else {
+            const target = nodeMap.get(p.toId);
+            if (target) {
+              const key = p.inputKey !== undefined ? p.inputKey : 0;
+              target.inputInventory[key] = (target.inputInventory[key] || 0) + 1;
+            }
           }
           payloads.splice(i, 1);
         }
       }
 
-      // C. Autonomous Multi-Hop Maintenance Fleet Logic
+      // C. Update Outer Annular Discovery Scout Bots
+      updateDiscoveryBotsFleet(effectiveDt);
+
+      // D. Update Interior Multi-Hop Maintenance Repair Fleet
       updateDronesFleet(effectiveDt);
 
-      // D. Particle physics
+      // E. Particle physics
       for (let i = particles.length - 1; i >= 0; i--) {
         const pt = particles[i];
         pt.x += pt.vx;
@@ -705,7 +1055,110 @@
     }
 
     /* =========================================================================
-       5. MULTI-STOP ITINERARY PLANNER & DRONE BEHAVIOR
+       5A. DISCOVERY BOT FLEET (ANNULAR CORRIDOR SCOUTING & VEIN TAPPING)
+       ========================================================================= */
+    function updateDiscoveryBotsFleet(effectiveDt) {
+      discoveryBots.forEach(bot => {
+        bot.sonarWave = (bot.sonarWave + effectiveDt * 1.6) % 1.0;
+
+        if (bot.state === 'patrolling') {
+          // Look for a node whose outer source vein has run out
+          const starvedNode = nodes.find(n => {
+            if (!n.attachedToSource || !n.needsNewVein) return false;
+            return !discoveryBots.some(other => other !== bot && other.targetNodeId === n.id);
+          });
+
+          if (starvedNode) {
+            bot.state = 'seeking_vein';
+            bot.targetNodeId = starvedNode.id;
+            // Pick or spawn an unexploited vein near the starved node
+            let availableVeins = sourceVeins.filter(v => !v.depleted && !v.tetheredNodeId &&
+              !discoveryBots.some(other => other !== bot && other.targetVeinId === v.id));
+
+            if (availableVeins.length === 0) {
+              availableVeins = [spawnFreshVeinNear(starvedNode.angle)];
+            }
+            availableVeins.sort((a, b) => Math.abs(normalizeAngle(a.angle - starvedNode.angle)) - Math.abs(normalizeAngle(b.angle - starvedNode.angle)));
+            bot.targetVeinId = availableVeins[0].id;
+            bot.activeTaskDesc = `Scouting new vein for ${starvedNode.name}`;
+          } else {
+            // Smooth circular patrol in the corridor between the 36 nodes (R=355) and Outer Ring (R=525)
+            bot.angle = normalizeAngle(bot.angle + 0.55 * effectiveDt);
+            const targetR = (SCOUT_CORRIDOR_INNER + SCOUT_CORRIDOR_OUTER) * 0.5 + Math.sin(bot.angle * 3) * 18;
+            bot.radius += (targetR - bot.radius) * Math.min(1, 3 * effectiveDt);
+            bot.x = Math.cos(bot.angle) * bot.radius;
+            bot.y = Math.sin(bot.angle) * bot.radius;
+            bot.activeTaskDesc = 'Scanning Outer Source Ring';
+          }
+          return;
+        }
+
+        if (bot.state === 'seeking_vein') {
+          const vein = sourceVeins.find(v => v.id === bot.targetVeinId);
+          const node = nodeMap.get(bot.targetNodeId);
+          if (!node || !node.attachedToSource || !node.needsNewVein) {
+            bot.state = 'patrolling';
+            bot.targetNodeId = null;
+            bot.targetVeinId = null;
+            return;
+          }
+          if (!vein || vein.depleted) {
+            const fresh = spawnFreshVeinNear(node.angle);
+            bot.targetVeinId = fresh.id;
+            return;
+          }
+
+          // Navigate along the annular arc toward the target vein's angle at R = 488
+          const targetR = 488;
+          const angDiff = normalizeAngle(vein.angle - bot.angle);
+          const angularSpeed = 1.65 * effectiveDt;
+
+          if (Math.abs(angDiff) > 0.04 || Math.abs(bot.radius - targetR) > 8) {
+            bot.angle = normalizeAngle(bot.angle + Math.sign(angDiff) * Math.min(Math.abs(angDiff), angularSpeed));
+            bot.radius += (targetR - bot.radius) * Math.min(1, 4 * effectiveDt);
+            bot.x = Math.cos(bot.angle) * bot.radius;
+            bot.y = Math.sin(bot.angle) * bot.radius;
+            bot.activeTaskDesc = `Moving to ${vein.id} (${vein.remainingCycles} cyc)`;
+          } else {
+            bot.state = 'drilling_tap';
+            bot.scanTimer = 0;
+            bot.activeTaskDesc = `Anchoring tap on ${vein.id}`;
+          }
+        } else if (bot.state === 'drilling_tap') {
+          const vein = sourceVeins.find(v => v.id === bot.targetVeinId);
+          const node = nodeMap.get(bot.targetNodeId);
+          if (!vein || !node || !node.attachedToSource) {
+            bot.state = 'patrolling';
+            bot.targetNodeId = null;
+            bot.targetVeinId = null;
+            return;
+          }
+
+          bot.scanTimer += effectiveDt;
+          if (Math.random() < 0.45) {
+            spawnSparks(vein.x, vein.y, 3, '#22d3ee');
+          }
+
+          if (bot.scanTimer >= 1.2) {
+            // Anchor the new outer vein to the node!
+            vein.tetheredNodeId = node.id;
+            vein.scanPulse = 1.0;
+            node.tetheredVeinId = vein.id;
+            node.needsNewVein = false;
+            totalDiscoveries++;
+            spawnSparks(vein.x, vein.y, 18, '#10b981');
+
+            bot.state = 'patrolling';
+            bot.targetNodeId = null;
+            bot.targetVeinId = null;
+            bot.activeTaskDesc = 'Vein tapped! Resuming patrol';
+          }
+        }
+      });
+    }
+
+    /* =========================================================================
+       5B. MULTI-STOP REPAIR ITINERARY PLANNER & DRONE BEHAVIOR
        ========================================================================= */
     function dispatchDroneForNode(damagedNodeId) {
       const target = nodeMap.get(damagedNodeId);
@@ -775,12 +1228,11 @@
         // IDLE STATE: Look for most degraded station in entire plant
         if (drone.state === 'idle') {
           let criticalNode = null;
-          let lowestHP = 80; // Trigger threshold
+          let lowestHP = 80;
 
           nodes.forEach(n => {
             const effectiveScore = n.isBroken ? -100 : n.health;
             if (effectiveScore < lowestHP) {
-              // Ensure no other drone is servicing it
               const beingHandled = drones.some(d => d !== drone && d.targetNodeId === n.id);
               if (!beingHandled) {
                 lowestHP = effectiveScore;
@@ -792,11 +1244,14 @@
           if (criticalNode) {
             planDroneMultiStopMission(drone, criticalNode);
           } else {
-            // Gentle hovering patrol
-            drone.toolAngle += 0.03;
-            drone.x += Math.sin(drone.toolAngle) * 0.4;
-            drone.y += Math.cos(drone.toolAngle) * 0.4;
-            drone.activeTaskDesc = 'Patrolling Facility';
+            // Orbit smoothly around the inner ring outside the Central Sink
+            drone.toolAngle += 0.45 * effectiveDt;
+            const orbitRadius = 155;
+            const targetX = Math.cos(drone.toolAngle) * orbitRadius;
+            const targetY = Math.sin(drone.toolAngle) * orbitRadius;
+            drone.x += (targetX - drone.x) * Math.min(1, 3 * effectiveDt);
+            drone.y += (targetY - drone.y) * Math.min(1, 3 * effectiveDt);
+            drone.activeTaskDesc = 'Orbiting Inner Ring';
           }
           return;
         }
@@ -815,34 +1270,29 @@
             return;
           }
 
-          // Move towards stop node
           const dx = stopNode.x - drone.x;
           const dy = stopNode.y - drone.y;
           const dist = Math.hypot(dx, dy);
 
-          const droneSpeed = 160 * effectiveDt;
+          const droneSpeed = 195 * effectiveDt;
 
           if (dist > 12) {
             drone.x += (dx / dist) * droneSpeed;
             drone.y += (dy / dist) * droneSpeed;
             drone.activeTaskDesc = `Waypoint ${drone.currentLegIndex + 1}/${drone.itinerary.length}: Collecting at ${stopNode.name}`;
           } else {
-            // Reached gathering node: Harvest supplies
             if (currentStop.purpose === 'collect') {
-              // Consume item from node output buffer
               const taken = Math.min(stopNode.outBuffer, currentStop.neededCount);
               stopNode.outBuffer = Math.max(0, stopNode.outBuffer - taken);
               drone.cargo[currentStop.neededCat] = (drone.cargo[currentStop.neededCat] || 0) + currentStop.neededCount;
 
               spawnSparks(stopNode.x, stopNode.y, 8, stopNode.color);
 
-              // Advance to next stop
               drone.currentLegIndex++;
               if (drone.currentLegIndex < drone.itinerary.length - 1) {
                 const next = drone.itinerary[drone.currentLegIndex];
                 drone.activeTaskDesc = `Gathered parts. Flying to ${nodeMap.get(next.nodeId)?.name || 'next depot'}`;
               } else {
-                // Final leg is the repair target!
                 drone.state = 'traveling_to_target';
                 drone.activeTaskDesc = `Supplies Secured! En route to target repair`;
               }
@@ -858,13 +1308,12 @@
           const dx = target.x - drone.x;
           const dy = target.y - drone.y;
           const dist = Math.hypot(dx, dy);
-          const droneSpeed = 175 * effectiveDt;
+          const droneSpeed = 210 * effectiveDt;
 
           if (dist > 10) {
             drone.x += (dx / dist) * droneSpeed;
             drone.y += (dy / dist) * droneSpeed;
           } else {
-            // Arrived at target: Begin repair overhaul
             drone.state = 'repairing';
             drone.repairTimer = 0;
             drone.activeTaskDesc = `Overhauling ${target.name}`;
@@ -878,19 +1327,16 @@
 
           drone.repairTimer += effectiveDt;
 
-          // Repair laser / welding sparks
           if (Math.random() < 0.45) {
             spawnSparks(target.x + (Math.random() - 0.5) * 20, target.y + (Math.random() - 0.5) * 20, 3, '#38bdf8');
           }
 
-          // Restore node health
-          target.health = Math.min(100, target.health + 30 * effectiveDt);
+          target.health = Math.min(100, target.health + 32 * effectiveDt);
 
           if (target.health > 15) {
             target.isBroken = false;
           }
 
-          // Once restored to 100%, mission completed
           if (target.health >= 100 || drone.repairTimer > 4.5) {
             target.health = 100;
             target.isBroken = false;
@@ -923,29 +1369,49 @@
     }
 
     /* =========================================================================
-       6. CANVAS RENDERING & CAMERA PAN / ZOOM
+       6. RADIAL CANVAS RENDERING (SOURCE RING, 6 SECTORS, & CENTRAL SINK)
        ========================================================================= */
     const canvas = document.getElementById('meshCanvas');
     const ctx = canvas.getContext('2d');
 
     let camera = {
-      x: 30,
+      x: 0,
       y: 0,
-      zoom: 0.85
+      zoom: 0.72
     };
 
     let isDragging = false;
     let dragStart = { x: 0, y: 0 };
     let hoveredNode = null;
+    let hoveredSink = false;
+    let hoveredSourceRing = false;
     let selectedNodeId = null;
 
-    // Connect mode state: [firstClickedNodeId]
+    // Connect mode state: can be 'SOURCE_RING', 'CENTER_SINK', or nodeId
     let isConnectMode = false;
     let connectSourceId = null;
 
-    function resizeCanvas() {
+    function centerCamera() {
+      if (!canvas.parentElement) return;
       canvas.width = canvas.parentElement.clientWidth;
       canvas.height = canvas.parentElement.clientHeight;
+      const minDim = Math.min(canvas.width, canvas.height);
+      camera.zoom = Math.max(0.45, Math.min(1.05, (minDim / 1160)));
+      camera.x = canvas.width / 2;
+      camera.y = canvas.height / 2;
+    }
+
+    function resizeCanvas() {
+      const prevW = canvas.width;
+      const prevH = canvas.height;
+      canvas.width = canvas.parentElement.clientWidth;
+      canvas.height = canvas.parentElement.clientHeight;
+      if (prevW === 0 || prevH === 0) {
+        centerCamera();
+      } else {
+        camera.x += (canvas.width - prevW) / 2;
+        camera.y += (canvas.height - prevH) / 2;
+      }
     }
     window.addEventListener('resize', resizeCanvas);
 
@@ -956,28 +1422,20 @@
       };
     }
 
-    function worldToScreen(wx, wy) {
-      return {
-        x: wx * camera.zoom + camera.x,
-        y: wy * camera.zoom + camera.y
-      };
-    }
-
     function renderCanvas() {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
       ctx.save();
-      // Apply camera transformation
       ctx.translate(camera.x, camera.y);
       ctx.scale(camera.zoom, camera.zoom);
 
-      // 1. Tech grid background
-      drawIndustrialGrid();
+      // 1. Polar Radar & Tech Grid
+      drawPolarGridAndSectors();
 
-      // 2. Category zone ambient columns
-      drawCategoryZoneBands();
+      // 2. Outer Raw Material Source Ring (R = 515)
+      drawOuterSourceRing();
 
-      // 3. Conduits & Pipelines
+      // 3. Conduits (Source Ring intakes, Node-to-Node mesh, & Central Sink exports)
       drawConduits();
 
       // 4. In-transit Conveyor Payloads
@@ -986,22 +1444,39 @@
       // 5. Multi-Stop Drone Breadcrumb Paths
       drawDroneFlightPaths();
 
-      // 6. Draw 36 Nodes
+      // 6. Central Exit Sink Hub (0,0)
+      drawCentralSink();
+
+      // 7. Draw 36 Nodes around the Circle
       drawNodes();
 
-      // 7. Draw Autonomous Service Drones
+      // 8. Draw Outer Discovery Scout Bots & Interior Repair Drones
+      drawDiscoveryBots();
       drawDrones();
 
-      // 8. Particles
+      // 9. Particles
       drawParticles();
 
-      // 9. Link Mode active rubberband line
-      if (isConnectMode && connectSourceId && hoveredNode) {
-        const src = nodeMap.get(connectSourceId);
-        if (src) {
+      // 10. Link Mode active rubberband line
+      if (isConnectMode && connectSourceId) {
+        let startPt = null;
+        if (connectSourceId === 'SOURCE_RING' && hoveredNode) {
+          startPt = {
+            x: Math.cos(hoveredNode.angle) * SOURCE_RING_RADIUS,
+            y: Math.sin(hoveredNode.angle) * SOURCE_RING_RADIUS
+          };
+        } else if (nodeMap.has(connectSourceId)) {
+          startPt = nodeMap.get(connectSourceId);
+        }
+
+        let endPt = null;
+        if (hoveredNode) endPt = hoveredNode;
+        else if (hoveredSink) endPt = { x: 0, y: 0 };
+
+        if (startPt && endPt) {
           ctx.beginPath();
-          ctx.moveTo(src.x, src.y);
-          ctx.lineTo(hoveredNode.x, hoveredNode.y);
+          ctx.moveTo(startPt.x, startPt.y);
+          ctx.lineTo(endPt.x, endPt.y);
           ctx.strokeStyle = '#38bdf8';
           ctx.lineWidth = 3;
           ctx.setLineDash([6, 6]);
@@ -1013,82 +1488,310 @@
       ctx.restore();
     }
 
-    function drawIndustrialGrid() {
-      const step = 80;
-      const left = -400;
-      const right = 2000;
-      const top = -400;
-      const bottom = 1200;
-
-      ctx.strokeStyle = 'rgba(30, 41, 59, 0.35)';
+    function drawPolarGridAndSectors() {
+      // Subtle Cartesian backdrop lines
+      const step = 120;
+      const extent = 960;
+      ctx.strokeStyle = 'rgba(30, 41, 59, 0.25)';
       ctx.lineWidth = 1;
-
-      for (let x = left; x <= right; x += step) {
+      for (let x = -extent; x <= extent; x += step) {
         ctx.beginPath();
-        ctx.moveTo(x, top);
-        ctx.lineTo(x, bottom);
+        ctx.moveTo(x, -extent);
+        ctx.lineTo(x, extent);
         ctx.stroke();
       }
-      for (let y = top; y <= bottom; y += step) {
+      for (let y = -extent; y <= extent; y += step) {
         ctx.beginPath();
-        ctx.moveTo(left, y);
-        ctx.lineTo(right, y);
+        ctx.moveTo(-extent, y);
+        ctx.lineTo(extent, y);
         ctx.stroke();
+      }
+
+      // Concentric reference rings
+      [155, NODE_RING_RADIUS].forEach(r => {
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.12)';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([4, 6]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      });
+
+      // 6 Sector Wedge Dividers (every 60 degrees)
+      const angleStep = (Math.PI * 2) / 36;
+      const baseStart = -Math.PI / 2 - angleStep * 0.5;
+
+      for (let s = 0; s < 6; s++) {
+        const wedgeStart = baseStart + s * (Math.PI / 3);
+        const wedgeMid = wedgeStart + Math.PI / 6;
+
+        // Alternating subtle sector wedge shading
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, SOURCE_RING_RADIUS, wedgeStart, wedgeStart + Math.PI / 3);
+        ctx.closePath();
+        ctx.fillStyle = s % 2 === 0 ? 'rgba(15, 23, 42, 0.35)' : 'rgba(30, 41, 59, 0.18)';
+        ctx.fill();
+
+        // Radial boundary spoke
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(wedgeStart) * SINK_RADIUS, Math.sin(wedgeStart) * SINK_RADIUS);
+        ctx.lineTo(Math.cos(wedgeStart) * SOURCE_RING_RADIUS, Math.sin(wedgeStart) * SOURCE_RING_RADIUS);
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.18)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        // Sector Title Tag inside ring
+        const labelR = 235;
+        const lx = Math.cos(wedgeMid) * labelR;
+        const ly = Math.sin(wedgeMid) * labelR;
+        ctx.save();
+        ctx.translate(lx, ly);
+        let textRot = wedgeMid + Math.PI / 2;
+        if (Math.sin(wedgeMid) > 0.2) textRot += Math.PI;
+        ctx.rotate(textRot);
+        ctx.font = 'bold 11px "Share Tech Mono"';
+        ctx.fillStyle = 'rgba(148, 163, 184, 0.55)';
+        ctx.textAlign = 'center';
+        ctx.fillText(`SECTOR 0${s + 1}`, 0, 0);
+        ctx.restore();
       }
     }
 
-    function drawCategoryZoneBands() {
-      const colWidth = 260;
-      const startX = 140;
+    function drawOuterSourceRing() {
+      ctx.save();
 
-      CATEGORIES.forEach((cat, c) => {
-        const cx = startX + c * colWidth;
-        // Ambient column glow
-        const grad = ctx.createLinearGradient(cx - 100, 0, cx + 100, 0);
-        grad.addColorStop(0, 'rgba(15, 23, 42, 0)');
-        grad.addColorStop(0.5, `${cat.color}09`);
-        grad.addColorStop(1, 'rgba(15, 23, 42, 0)');
+      // Annular Scout Corridor Highlight Band (R = 415..505)
+      ctx.beginPath();
+      ctx.arc(0, 0, (SCOUT_CORRIDOR_INNER + SCOUT_CORRIDOR_OUTER) * 0.5, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(6, 182, 212, 0.045)';
+      ctx.lineWidth = SCOUT_CORRIDOR_OUTER - SCOUT_CORRIDOR_INNER;
+      ctx.stroke();
 
-        ctx.fillStyle = grad;
-        ctx.fillRect(cx - 110, -100, 220, 950);
+      // Outer Source Ring Ambient Glow
+      ctx.beginPath();
+      ctx.arc(0, 0, SOURCE_RING_RADIUS, 0, Math.PI * 2);
+      ctx.strokeStyle = hoveredSourceRing ? 'rgba(56, 189, 248, 0.45)' : 'rgba(6, 182, 212, 0.2)';
+      ctx.lineWidth = 18;
+      ctx.stroke();
 
-        // Header Category Label
-        ctx.font = 'bold 13px "Share Tech Mono"';
-        ctx.fillStyle = `${cat.color}aa`;
-        ctx.textAlign = 'center';
-        ctx.fillText(`ZONE 0${c + 1} // ${cat.name.toUpperCase()}`, cx, 20);
+      // Outer & Inner structural rim rails
+      ctx.beginPath();
+      ctx.arc(0, 0, SOURCE_RING_RADIUS + 8, 0, Math.PI * 2);
+      ctx.strokeStyle = '#0891b2';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(0, 0, SOURCE_RING_RADIUS - 8, 0, Math.PI * 2);
+      ctx.strokeStyle = '#0e7490';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Draw Discrete Raw Material Veins along the Outer Ring
+      sourceVeins.forEach(vein => {
+        const ratio = vein.maxCycles > 0 ? (vein.remainingCycles / vein.maxCycles) : 0;
+
+        if (vein.scanPulse > 0) {
+          ctx.beginPath();
+          ctx.arc(vein.x, vein.y, 12 + (1 - vein.scanPulse) * 24, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(34, 211, 238, ${vein.scanPulse * 0.8})`;
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+
+        // Vein node disc on the outer ring
+        ctx.beginPath();
+        ctx.arc(vein.x, vein.y, vein.depleted ? 6 : 9, 0, Math.PI * 2);
+        ctx.fillStyle = vein.depleted ? '#1e293b' : (vein.tetheredNodeId ? '#083344' : '#064e3b');
+        ctx.fill();
+        ctx.strokeStyle = vein.depleted ? '#475569' : (vein.tetheredNodeId ? '#22d3ee' : '#34d399');
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Remaining cycle arc around active veins
+        if (!vein.depleted) {
+          ctx.beginPath();
+          ctx.arc(vein.x, vein.y, 12, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
+          ctx.strokeStyle = ratio > 0.35 ? '#22d3ee' : '#f59e0b';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
+          if (vein.tetheredNodeId) {
+            const lx = Math.cos(vein.angle) * (SOURCE_RING_RADIUS + 20);
+            const ly = Math.sin(vein.angle) * (SOURCE_RING_RADIUS + 20);
+            ctx.font = 'bold 9px "Share Tech Mono"';
+            ctx.fillStyle = ratio > 0.35 ? '#67e8f9' : '#fbbf24';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(`${vein.remainingCycles}`, lx, ly);
+          }
+        }
       });
+
+      // Cardinal Labels on the Source Ring
+      [
+        { ang: -Math.PI / 2, label: 'OUTER RAW MATERIAL SOURCE RING (DEPLETABLE VEINS)' },
+        { ang: Math.PI / 2,  label: 'ANNULAR DISCOVERY CORRIDOR & OUTER SOURCE RING' }
+      ].forEach(item => {
+        const r = SOURCE_RING_RADIUS + 34;
+        ctx.font = 'bold 11px "Share Tech Mono"';
+        ctx.fillStyle = '#22d3ee';
+        ctx.textAlign = 'center';
+        ctx.fillText(item.label, Math.cos(item.ang) * r, Math.sin(item.ang) * r);
+      });
+
+      ctx.restore();
+    }
+
+    function drawCentralSink() {
+      ctx.save();
+
+      const pulseR = SINK_RADIUS + sinkPulse * 14;
+
+      // Outer radial glow
+      const grad = ctx.createRadialGradient(0, 0, 12, 0, 0, pulseR + 20);
+      grad.addColorStop(0, 'rgba(16, 185, 129, 0.45)');
+      grad.addColorStop(0.6, 'rgba(6, 182, 212, 0.18)');
+      grad.addColorStop(1, 'rgba(6, 182, 212, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(0, 0, pulseR + 20, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Main Sink Core Disc
+      ctx.beginPath();
+      ctx.arc(0, 0, SINK_RADIUS, 0, Math.PI * 2);
+      ctx.fillStyle = '#06131c';
+      ctx.fill();
+      ctx.strokeStyle = hoveredSink ? '#34d399' : '#10b981';
+      ctx.lineWidth = hoveredSink ? 4 : 3;
+      ctx.stroke();
+
+      // Rotating inner turbine ring
+      ctx.save();
+      ctx.rotate(performance.now() * 0.0008);
+      ctx.beginPath();
+      ctx.arc(0, 0, SINK_RADIUS - 12, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(52, 211, 153, 0.5)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([10, 8]);
+      ctx.stroke();
+      ctx.restore();
+
+      // Sink Center Typography
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = 'bold 12px "Share Tech Mono"';
+      ctx.fillStyle = '#34d399';
+      ctx.fillText('EXIT SINK', 0, -12);
+
+      ctx.font = 'bold 14px "Share Tech Mono"';
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillText(`${totalSinkExports}`, 0, 5);
+
+      ctx.font = '9px "Share Tech Mono"';
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillText('EXPORTED', 0, 20);
+
+      ctx.restore();
     }
 
     function drawConduits() {
+      // 1. Source Vein -> Node radial intake pipes
+      nodes.forEach(node => {
+        if (node.attachedToSource) {
+          const vein = sourceVeins.find(v => v.id === node.tetheredVeinId);
+          if (vein && !vein.depleted) {
+            ctx.beginPath();
+            ctx.moveTo(vein.x, vein.y);
+            ctx.lineTo(node.x, node.y);
+            ctx.strokeStyle = '#0e7490';
+            ctx.lineWidth = 5;
+            ctx.stroke();
+
+            ctx.strokeStyle = 'rgba(34, 211, 238, 0.65)';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+          } else if (node.needsNewVein) {
+            // Dashed warning tether indicating the vein ran out and awaits a Discovery Bot
+            const rx = Math.cos(node.angle) * SOURCE_RING_RADIUS;
+            const ry = Math.sin(node.angle) * SOURCE_RING_RADIUS;
+            ctx.beginPath();
+            ctx.moveTo(rx, ry);
+            ctx.lineTo(node.x, node.y);
+            ctx.strokeStyle = 'rgba(245, 158, 11, 0.45)';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([5, 5]);
+            ctx.stroke();
+            ctx.setLineDash([]);
+          }
+        }
+
+        // 2. Node -> Central Sink radial export pipes
+        if (node.attachedToSink) {
+          ctx.beginPath();
+          ctx.moveTo(node.x, node.y);
+          ctx.lineTo(0, 0);
+          ctx.strokeStyle = '#064e3b';
+          ctx.lineWidth = 5;
+          ctx.stroke();
+
+          ctx.strokeStyle = 'rgba(52, 211, 153, 0.55)';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+      });
+
+      // 3. Node -> Node Mesh Conduits
       conduits.forEach(c => {
         const from = nodeMap.get(c.from);
         const to = nodeMap.get(c.to);
         if (!from || !to) return;
 
-        // Pipe casing
+        const midX = (from.x + to.x) * 0.44;
+        const midY = (from.y + to.y) * 0.44;
+
         ctx.beginPath();
         ctx.moveTo(from.x, from.y);
-        ctx.lineTo(to.x, to.y);
+        ctx.quadraticCurveTo(midX, midY, to.x, to.y);
         ctx.strokeStyle = '#1e293b';
-        ctx.lineWidth = 6;
+        ctx.lineWidth = 4.5;
         ctx.stroke();
 
-        // Pulsing flow core
-        ctx.strokeStyle = `${from.color}55`;
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = `${from.color}66`;
+        ctx.lineWidth = 1.8;
         ctx.stroke();
       });
     }
 
     function drawPayloads() {
       payloads.forEach(p => {
-        const from = nodeMap.get(p.fromId);
-        const to = nodeMap.get(p.toId);
-        if (!from || !to) return;
+        let curX = 0;
+        let curY = 0;
 
-        const curX = from.x + (to.x - from.x) * p.progress;
-        const curY = from.y + (to.y - from.y) * p.progress;
+        if (p.kind === 'source_to_node') {
+          const to = nodeMap.get(p.toId);
+          if (!to) return;
+          curX = p.fromX + (to.x - p.fromX) * p.progress;
+          curY = p.fromY + (to.y - p.fromY) * p.progress;
+        } else if (p.kind === 'node_to_sink') {
+          const from = nodeMap.get(p.fromId);
+          if (!from) return;
+          curX = from.x + (0 - from.x) * p.progress;
+          curY = from.y + (0 - from.y) * p.progress;
+        } else {
+          const from = nodeMap.get(p.fromId);
+          const to = nodeMap.get(p.toId);
+          if (!from || !to) return;
+          const midX = (from.x + to.x) * 0.44;
+          const midY = (from.y + to.y) * 0.44;
+          const t = p.progress;
+          const invT = 1 - t;
+          curX = invT * invT * from.x + 2 * invT * t * midX + t * t * to.x;
+          curY = invT * invT * from.y + 2 * invT * t * midY + t * t * to.y;
+        }
 
         ctx.save();
         ctx.fillStyle = p.color;
@@ -1097,11 +1800,11 @@
         ctx.beginPath();
 
         if (p.shape === 'rock') {
-          ctx.arc(curX, curY, 4, 0, Math.PI * 2);
+          ctx.arc(curX, curY, 3.8, 0, Math.PI * 2);
         } else if (p.shape === 'ingot' || p.shape === 'plate') {
-          ctx.rect(curX - 4, curY - 2.5, 8, 5);
+          ctx.rect(curX - 3.5, curY - 2.2, 7, 4.4);
         } else {
-          ctx.rect(curX - 3.5, curY - 3.5, 7, 7);
+          ctx.rect(curX - 3, curY - 3, 6, 6);
         }
         ctx.fill();
         ctx.restore();
@@ -1115,7 +1818,6 @@
           ctx.lineWidth = 1.5;
           ctx.setLineDash([5, 4]);
 
-          // Draw dotted spline connecting drone -> remaining stops
           ctx.beginPath();
           ctx.moveTo(drone.x, drone.y);
 
@@ -1126,7 +1828,7 @@
             }
           }
 
-          ctx.strokeStyle = 'rgba(251, 191, 36, 0.7)';
+          ctx.strokeStyle = 'rgba(251, 191, 36, 0.75)';
           ctx.stroke();
           ctx.restore();
         }
@@ -1137,24 +1839,25 @@
       nodes.forEach(node => {
         const isHovered = hoveredNode?.id === node.id;
         const isSelected = selectedNodeId === node.id;
+        const isCatHighlighted = highlightedCategory === node.cat;
         const radius = node.radius;
 
         ctx.save();
 
-        // Selection ring
-        if (isSelected || isHovered) {
+        // Highlight or selection ring
+        if (isSelected || isHovered || isCatHighlighted) {
           ctx.beginPath();
-          ctx.arc(node.x, node.y, radius + 8, 0, Math.PI * 2);
-          ctx.strokeStyle = isSelected ? '#38bdf8' : 'rgba(255, 255, 255, 0.4)';
-          ctx.lineWidth = 2;
+          ctx.arc(node.x, node.y, radius + 7, 0, Math.PI * 2);
+          ctx.strokeStyle = isSelected ? '#38bdf8' : isCatHighlighted ? node.color : 'rgba(255, 255, 255, 0.45)';
+          ctx.lineWidth = isSelected || isCatHighlighted ? 2.5 : 1.8;
           ctx.stroke();
         }
 
         // Fault warning aura
         if (node.isBroken) {
           ctx.beginPath();
-          ctx.arc(node.x, node.y, radius + 12, 0, Math.PI * 2);
-          ctx.fillStyle = 'rgba(239, 68, 68, 0.22)';
+          ctx.arc(node.x, node.y, radius + 11, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(239, 68, 68, 0.25)';
           ctx.fill();
         }
 
@@ -1164,34 +1867,95 @@
         ctx.fillStyle = node.isBroken ? '#1e1014' : '#0c1322';
         ctx.fill();
         ctx.strokeStyle = node.isBroken ? '#ef4444' : node.color;
-        ctx.lineWidth = 2.5;
+        ctx.lineWidth = 2.2;
         ctx.stroke();
 
         // Machine Health arc indicator
         ctx.beginPath();
         const startAng = -Math.PI / 2;
         const endAng = startAng + (Math.PI * 2 * (node.health / 100));
-        ctx.arc(node.x, node.y, radius + 3, startAng, endAng);
+        ctx.arc(node.x, node.y, radius + 2.5, startAng, endAng);
         ctx.strokeStyle = node.health > 50 ? '#10b981' : node.health > 25 ? '#f59e0b' : '#ef4444';
-        ctx.lineWidth = 2.5;
+        ctx.lineWidth = 2.2;
         ctx.stroke();
 
-        // Variation Name & Buffers
+        // Stage number & compact variation label
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
 
-        ctx.font = 'bold 9.5px "Rajdhani"';
-        ctx.fillStyle = '#f1f5f9';
-        ctx.fillText(node.name.toUpperCase(), node.x, node.y - 6);
+        ctx.font = 'bold 8px "Share Tech Mono"';
+        ctx.fillStyle = node.color;
+        ctx.fillText(`S${node.sector + 1}·C${node.cat + 1}`, node.x, node.y - 9);
 
-        ctx.font = '9px "Share Tech Mono"';
+        ctx.font = 'bold 8.5px "Rajdhani"';
+        ctx.fillStyle = '#f1f5f9';
+        const shortName = node.name.length > 11 ? node.name.slice(0, 10) + '.' : node.name;
+        ctx.fillText(shortName.toUpperCase(), node.x, node.y + 1);
+
+        ctx.font = '7.5px "Share Tech Mono"';
         if (node.isBroken) {
           ctx.fillStyle = '#ef4444';
-          ctx.fillText('FAULT', node.x, node.y + 7);
+          ctx.fillText('FAULT', node.x, node.y + 11);
+        } else if (node.needsNewVein) {
+          ctx.fillStyle = '#38bdf8';
+          ctx.fillText('NO VEIN', node.x, node.y + 11);
         } else {
+          const inCount = node.cat === 0 ? '∞' : getTotalInputCount(node);
           ctx.fillStyle = '#94a3b8';
-          ctx.fillText(`OUT: ${node.outBuffer}`, node.x, node.y + 7);
+          ctx.fillText(`I:${inCount} O:${node.outBuffer}`, node.x, node.y + 11);
         }
+
+        ctx.restore();
+      });
+    }
+
+    function drawDiscoveryBots() {
+      discoveryBots.forEach(bot => {
+        ctx.save();
+
+        // Draw target beam if seeking or drilling a vein
+        if (bot.targetVeinId && bot.state !== 'patrolling') {
+          const vein = sourceVeins.find(v => v.id === bot.targetVeinId);
+          if (vein) {
+            ctx.beginPath();
+            ctx.moveTo(bot.x, bot.y);
+            ctx.lineTo(vein.x, vein.y);
+            ctx.strokeStyle = bot.state === 'drilling_tap' ? 'rgba(52, 211, 153, 0.9)' : 'rgba(34, 211, 238, 0.5)';
+            ctx.lineWidth = bot.state === 'drilling_tap' ? 2.5 : 1.5;
+            if (bot.state !== 'drilling_tap') ctx.setLineDash([4, 4]);
+            ctx.stroke();
+            ctx.setLineDash([]);
+          }
+        }
+
+        ctx.translate(bot.x, bot.y);
+        ctx.rotate(bot.angle + Math.PI / 2);
+
+        // Radar / Sonar sweep ring
+        ctx.beginPath();
+        ctx.arc(0, 0, 10 + bot.sonarWave * 16, -0.7, 0.7);
+        ctx.strokeStyle = `rgba(34, 211, 238, ${(1 - bot.sonarWave) * 0.55})`;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Diamond Scout Hull (distinct from square Amber Repair Bots)
+        ctx.beginPath();
+        ctx.moveTo(0, -11);
+        ctx.lineTo(9, 0);
+        ctx.lineTo(0, 11);
+        ctx.lineTo(-9, 0);
+        ctx.closePath();
+        ctx.fillStyle = '#082f49';
+        ctx.fill();
+        ctx.strokeStyle = bot.state === 'drilling_tap' ? '#34d399' : '#22d3ee';
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+
+        // Sensor Core
+        ctx.beginPath();
+        ctx.arc(0, 0, 3, 0, Math.PI * 2);
+        ctx.fillStyle = '#67e8f9';
+        ctx.fill();
 
         ctx.restore();
       });
@@ -1296,9 +2060,12 @@
           dragStart = { x: e.clientX, y: e.clientY };
         }
 
-        // Detect hover over nodes
         const worldPos = screenToWorld(mx, my);
-        hoveredNode = nodes.find(n => Math.hypot(n.x - worldPos.x, n.y - worldPos.y) <= n.radius) || null;
+        const distFromCenter = Math.hypot(worldPos.x, worldPos.y);
+
+        hoveredNode = nodes.find(n => Math.hypot(n.x - worldPos.x, n.y - worldPos.y) <= n.radius + 3) || null;
+        hoveredSink = !hoveredNode && distFromCenter <= SINK_RADIUS;
+        hoveredSourceRing = !hoveredNode && Math.abs(distFromCenter - SOURCE_RING_RADIUS) <= 16;
       });
 
       // Mouse wheel zoom
@@ -1311,44 +2078,67 @@
         const zoomFactor = e.deltaY < 0 ? 1.1 : 0.9;
         const newZoom = Math.min(2.5, Math.max(0.35, camera.zoom * zoomFactor));
 
-        // Zoom relative to cursor point
         camera.x = mx - (mx - camera.x) * (newZoom / camera.zoom);
         camera.y = my - (my - camera.y) * (newZoom / camera.zoom);
         camera.zoom = newZoom;
       }, { passive: false });
 
-      // Node Clicking (Selection & Connection Mode)
+      // Node, Source Ring & Central Sink Clicking
       canvas.addEventListener('click', (e) => {
         const rect = canvas.getBoundingClientRect();
         const worldPos = screenToWorld(e.clientX - rect.left, e.clientY - rect.top);
-        const clicked = nodes.find(n => Math.hypot(n.x - worldPos.x, n.y - worldPos.y) <= n.radius);
+        const distFromCenter = Math.hypot(worldPos.x, worldPos.y);
+
+        const clickedNode = nodes.find(n => Math.hypot(n.x - worldPos.x, n.y - worldPos.y) <= n.radius + 3);
+        const clickedSink = !clickedNode && distFromCenter <= SINK_RADIUS;
+        const clickedSourceRing = !clickedNode && Math.abs(distFromCenter - SOURCE_RING_RADIUS) <= 18;
 
         if (isConnectMode) {
-          if (clicked) {
+          if (clickedSourceRing) {
+            connectSourceId = 'SOURCE_RING';
+            return;
+          }
+          if (clickedNode) {
             if (!connectSourceId) {
-              connectSourceId = clicked.id;
+              connectSourceId = clickedNode.id;
+            } else if (connectSourceId === 'SOURCE_RING') {
+              if (clickedNode.attachedToSource) {
+                detachNodeFromSource(clickedNode);
+              } else {
+                attachNodeToNearestVein(clickedNode);
+              }
+              connectSourceId = null;
+              updateHUD();
             } else {
-              addConduit(connectSourceId, clicked.id);
+              addConduit(connectSourceId, clickedNode.id);
               connectSourceId = null;
               updateHUD();
             }
-          } else {
-            connectSourceId = null;
+            return;
           }
+          if (clickedSink && connectSourceId && connectSourceId !== 'SOURCE_RING') {
+            const srcNode = nodeMap.get(connectSourceId);
+            if (srcNode) {
+              srcNode.attachedToSink = !srcNode.attachedToSink;
+            }
+            connectSourceId = null;
+            updateHUD();
+            return;
+          }
+          connectSourceId = null;
           return;
         }
 
-        if (clicked) {
-          selectedNodeId = clicked.id;
-          inspectNode(clicked);
-          // Switch to inspector tab
+        if (clickedNode) {
+          selectedNodeId = clickedNode.id;
+          inspectNode(clickedNode);
           document.getElementById('tab-btn-inspector').click();
         }
       });
 
       // Reset camera view
       document.getElementById('btn-reset-view').addEventListener('click', () => {
-        camera = { x: 30, y: 0, zoom: 0.85 };
+        centerCamera();
       });
 
       // Link tool toggle
@@ -1386,19 +2176,38 @@
         const victim = nodes[Math.floor(Math.random() * nodes.length)];
         victim.health = 0;
         victim.isBroken = true;
-        spawnSparks(victim.x, victim.y, 25, '#ef4444');
+        spawnSparks(victim.x, victim.y, 20, '#ef4444');
         dispatchDroneForNode(victim.id);
-        if (selectedNodeId === victim.id) updateInspectorContent();
       });
 
-      // Category Pill Jump Buttons
-      document.querySelectorAll('.cat-pill').forEach(pill => {
-        pill.addEventListener('click', () => {
-          const catIdx = parseInt(pill.dataset.cat);
-          const firstInCat = nodes.find(n => n.cat === catIdx);
-          if (firstInCat) {
-            camera.x = canvas.width / 2 - firstInCat.x * camera.zoom;
-            camera.y = canvas.height / 2 - (firstInCat.y + 150) * camera.zoom;
+      // Trigger Discovery Scan button
+      document.getElementById('btn-trigger-discovery').addEventListener('click', () => {
+        // Deplete one active vein if none are currently starved so you can immediately watch a scout respond
+        const activeTethered = nodes.find(n => n.attachedToSource && !n.needsNewVein && n.tetheredVeinId);
+        if (activeTethered) {
+          const vein = sourceVeins.find(v => v.id === activeTethered.tetheredVeinId);
+          if (vein) {
+            vein.remainingCycles = 0;
+            vein.depleted = true;
+            vein.tetheredNodeId = null;
+          }
+          activeTethered.tetheredVeinId = null;
+          activeTethered.needsNewVein = true;
+        }
+        discoveryBots.forEach(b => { b.sonarWave = 0.01; });
+      });
+
+      // Category filter highlight pills
+      document.querySelectorAll('.cat-pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const catId = parseInt(btn.dataset.cat, 10);
+          if (highlightedCategory === catId) {
+            highlightedCategory = null;
+            btn.classList.remove('ring-2', 'ring-white');
+          } else {
+            document.querySelectorAll('.cat-pill').forEach(b => b.classList.remove('ring-2', 'ring-white'));
+            highlightedCategory = catId;
+            btn.classList.add('ring-2', 'ring-white');
           }
         });
       });
@@ -1415,30 +2224,94 @@
           tabs.forEach(o => {
             const b = document.getElementById(o.btn);
             const v = document.getElementById(o.view);
-            if (o.btn === t.btn) {
-              b.classList.add('border-sky-500', 'text-sky-400', 'font-bold');
-              b.classList.remove('border-transparent', 'text-slate-400');
-              v.classList.remove('hidden');
-            } else {
-              b.classList.remove('border-sky-500', 'text-sky-400', 'font-bold');
-              b.classList.add('border-transparent', 'text-slate-400');
-              v.classList.add('hidden');
-            }
+            b.classList.remove('border-sky-500', 'text-sky-400', 'font-bold');
+            b.classList.add('border-transparent', 'text-slate-400');
+            v.classList.add('hidden');
           });
+          const activeB = document.getElementById(t.btn);
+          const activeV = document.getElementById(t.view);
+          activeB.classList.add('border-sky-500', 'text-sky-400', 'font-bold');
+          activeB.classList.remove('border-transparent', 'text-slate-400');
+          activeV.classList.remove('hidden');
         });
       });
 
-      // Spawn drone button
+      // Spawn discovery scout button
+      document.getElementById('btn-spawn-scout').addEventListener('click', () => {
+        if (discoveryBots.length >= 8) return;
+        const newScout = createDiscoveryBot(++scoutCounter, Math.random() * Math.PI * 2);
+        discoveryBots.push(newScout);
+      });
+
+      // Spawn repair drone button
       document.getElementById('btn-spawn-drone').addEventListener('click', () => {
         if (drones.length >= 10) return;
-        const newDrone = createDrone(++droneCounter, nodes[0].x, nodes[0].y);
+        const newDrone = createDrone(++droneCounter, 0, -155);
         drones.push(newDrone);
+      });
+
+      // Outer vein richness slider
+      document.getElementById('slider-vein-richness').addEventListener('input', function() {
+        veinRichnessSetting = parseInt(this.value, 10);
+        document.getElementById('settings-vein-val').innerText = `${veinRichnessSetting} cycles`;
       });
 
       // Wear rate slider
       document.getElementById('slider-wear').addEventListener('input', function() {
         globalWearMult = parseFloat(this.value);
         document.getElementById('settings-wear-val').innerText = `${globalWearMult.toFixed(1)}x`;
+      });
+
+      // Node throttle slider in Inspector
+      document.getElementById('slider-node-speed').addEventListener('input', function() {
+        if (!selectedNodeId) return;
+        const node = nodeMap.get(selectedNodeId);
+        if (node) {
+          node.speed = parseFloat(this.value);
+          updateInspectorContent();
+        }
+      });
+
+      // Inspector Source Ring & Central Sink Attachment Toggles
+      document.getElementById('btn-toggle-source-link').addEventListener('click', () => {
+        if (!selectedNodeId) return;
+        const node = nodeMap.get(selectedNodeId);
+        if (node) {
+          if (node.attachedToSource) {
+            detachNodeFromSource(node);
+          } else {
+            attachNodeToNearestVein(node);
+          }
+          updateInspectorContent();
+          updateHUD();
+        }
+      });
+
+      document.getElementById('btn-deplete-vein').addEventListener('click', () => {
+        if (!selectedNodeId) return;
+        const node = nodeMap.get(selectedNodeId);
+        if (node && node.attachedToSource) {
+          const vein = sourceVeins.find(v => v.id === node.tetheredVeinId);
+          if (vein) {
+            vein.remainingCycles = 0;
+            vein.depleted = true;
+            vein.tetheredNodeId = null;
+          }
+          node.tetheredVeinId = null;
+          node.needsNewVein = true;
+          updateInspectorContent();
+          updateHUD();
+        }
+      });
+
+      document.getElementById('btn-toggle-sink-link').addEventListener('click', () => {
+        if (!selectedNodeId) return;
+        const node = nodeMap.get(selectedNodeId);
+        if (node) {
+          node.attachedToSink = !node.attachedToSink;
+          updateInspectorContent();
+          updateHUD();
+        }
       });
 
       // Topology preset buttons
@@ -1463,7 +2336,6 @@
         if (selectedNodeId) {
           const target = nodeMap.get(selectedNodeId);
           if (target) {
-            // Find an available or closest drone
             const drone = drones.find(d => d.state === 'idle') || drones[0];
             planDroneMultiStopMission(drone, target);
           }
@@ -1486,6 +2358,7 @@
       document.getElementById('btn-inspect-clear-links').addEventListener('click', () => {
         if (selectedNodeId) {
           removeConduitsForNode(selectedNodeId);
+          updateInspectorContent();
           updateHUD();
         }
       });
@@ -1500,10 +2373,13 @@
 
       document.getElementById('inspect-name').innerText = node.name;
       document.getElementById('inspect-desc').innerText = node.desc;
+      document.getElementById('inspect-sector-badge').innerText = `SECTOR 0${node.sector + 1} · STAGE 0${node.cat + 1}`;
       const catBadge = document.getElementById('inspect-cat-badge');
-      catBadge.innerText = `${node.catCode} // ZONE 0${node.cat + 1}`;
+      catBadge.innerText = `${node.catCode}`;
       catBadge.style.color = node.color;
       catBadge.style.borderColor = `${node.color}66`;
+
+      document.getElementById('slider-node-speed').value = node.speed;
 
       // Build Recipe DOM
       const recipeEl = document.getElementById('inspect-recipe-list');
@@ -1522,6 +2398,75 @@
       const node = nodeMap.get(selectedNodeId);
       if (!node) return;
 
+      // Update Outer Vein Status & Toggle Buttons
+      const srcBtn = document.getElementById('btn-toggle-source-link');
+      const srcLabel = document.getElementById('label-source-link');
+      const veinIdEl = document.getElementById('inspect-vein-id');
+      const veinCyclesEl = document.getElementById('inspect-vein-cycles');
+      const veinBarEl = document.getElementById('inspect-vein-bar');
+
+      if (node.attachedToSource) {
+        srcBtn.className = 'py-1.5 px-2 rounded border border-cyan-400 bg-cyan-950/80 text-cyan-300 text-[11px] font-bold transition flex items-center justify-center gap-1';
+        srcLabel.innerText = 'Source: ON';
+        const vein = sourceVeins.find(v => v.id === node.tetheredVeinId);
+        if (vein && !vein.depleted) {
+          veinIdEl.innerText = vein.id;
+          veinIdEl.className = 'text-cyan-300 font-bold';
+          veinCyclesEl.innerText = `${vein.remainingCycles} / ${vein.maxCycles}`;
+          veinCyclesEl.className = vein.remainingCycles > 5 ? 'text-emerald-400 font-bold' : 'text-amber-400 font-bold';
+          veinBarEl.style.width = `${(vein.remainingCycles / vein.maxCycles) * 100}%`;
+        } else {
+          veinIdEl.innerText = 'DEPLETED (SCOUTING)';
+          veinIdEl.className = 'text-amber-400 font-bold animate-pulse';
+          veinCyclesEl.innerText = '0 cycles';
+          veinCyclesEl.className = 'text-rose-400 font-bold';
+          veinBarEl.style.width = '0%';
+        }
+      } else {
+        srcBtn.className = 'py-1.5 px-2 rounded border border-slate-700 bg-slate-900 text-slate-400 hover:text-slate-200 text-[11px] font-bold transition flex items-center justify-center gap-1';
+        srcLabel.innerText = 'Source: OFF';
+        veinIdEl.innerText = 'DETACHED';
+        veinIdEl.className = 'text-slate-500 font-bold';
+        veinCyclesEl.innerText = '--';
+        veinCyclesEl.className = 'text-slate-500 font-bold';
+        veinBarEl.style.width = '0%';
+      }
+
+      const sinkBtn = document.getElementById('btn-toggle-sink-link');
+      const sinkLabel = document.getElementById('label-sink-link');
+      if (node.attachedToSink) {
+        sinkBtn.className = 'py-1.5 px-2 rounded border border-emerald-400 bg-emerald-950/80 text-emerald-300 text-[11px] font-bold transition flex items-center justify-center gap-1';
+        sinkLabel.innerText = 'Sink: ON';
+      } else {
+        sinkBtn.className = 'py-1.5 px-2 rounded border border-slate-700 bg-slate-900 text-slate-400 hover:text-slate-200 text-[11px] font-bold transition flex items-center justify-center gap-1';
+        sinkLabel.innerText = 'Sink: OFF';
+      }
+
+      // Multi-Input Production Recipe Breakdown
+      const prodRecipeEl = document.getElementById('inspect-prod-recipe-list');
+      prodRecipeEl.innerHTML = node.productionRecipe.map(req => {
+        if (req.type === 'crust') {
+          return `
+            <div class="flex justify-between items-center p-1.5 rounded bg-slate-900 border border-slate-800 text-[11px]">
+              <span class="text-slate-300"><i class="fa-solid fa-layer-group mr-1 text-amber-400"></i> ${req.label}</span>
+              <span class="font-bold text-emerald-400">CONTINUOUS</span>
+            </div>
+          `;
+        }
+        const key = req.type === 'source' ? 'source' : req.cat;
+        const have = node.inputInventory[key] || 0;
+        const ready = have >= req.count;
+        return `
+          <div class="flex justify-between items-center p-1.5 rounded bg-slate-900 border border-slate-800 text-[11px]">
+            <span class="text-slate-300"><i class="fa-solid fa-arrow-right-to-bracket mr-1 text-sky-400"></i> ${req.label}</span>
+            <span class="font-bold ${ready ? 'text-emerald-400' : 'text-amber-400'}">${have} / ${req.count} req</span>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('inspect-out-val').innerText = `${node.outBuffer} / ${node.maxBuffer}`;
+      document.getElementById('inspect-out-bar').style.width = `${(node.outBuffer / node.maxBuffer) * 100}%`;
+
       const healthVal = document.getElementById('inspect-health-val');
       const healthBar = document.getElementById('inspect-health-bar');
       const statusText = document.getElementById('inspect-status-text');
@@ -1535,22 +2480,15 @@
       statusText.innerText = node.isBroken ? 'STATUS: CRITICAL JAM' : 'STATUS: OPERATIONAL';
       statusText.className = node.isBroken ? 'text-rose-400 font-bold' : 'text-emerald-400 font-bold';
 
-      // Buffers
-      const inVal = document.getElementById('inspect-in-val');
-      const inBar = document.getElementById('inspect-in-bar');
-      const outVal = document.getElementById('inspect-out-val');
-      const outBar = document.getElementById('inspect-out-bar');
-
-      inVal.innerText = `${node.cat === 0 ? '∞' : node.inBuffer} / ${node.maxBuffer}`;
-      inBar.style.width = `${node.cat === 0 ? 100 : (node.inBuffer / node.maxBuffer) * 100}%`;
-
-      outVal.innerText = `${node.outBuffer} / ${node.maxBuffer}`;
-      outBar.style.width = `${(node.outBuffer / node.maxBuffer) * 100}%`;
+      document.getElementById('inspect-speed-text').innerText = `Throttle: ${node.speed.toFixed(1)}x`;
+      document.getElementById('inspect-throttle-val').innerText = `${node.speed.toFixed(1)}x`;
     }
 
     function updateHUD() {
-      // Header status
-      document.getElementById('stat-links').innerText = conduits.length;
+      const activeVeinsCount = sourceVeins.filter(v => !v.depleted).length;
+      const depletedVeinsCount = sourceVeins.filter(v => v.depleted).length;
+      document.getElementById('stat-veins').innerText = activeVeinsCount;
+      document.getElementById('stat-exports').innerText = totalSinkExports;
 
       const avgHealth = Math.round(nodes.reduce((acc, n) => acc + n.health, 0) / nodes.length);
       const healthEl = document.getElementById('stat-plant-health');
@@ -1558,13 +2496,36 @@
       healthEl.className = avgHealth > 60 ? 'text-emerald-400 font-bold' : avgHealth > 30 ? 'text-amber-400 font-bold' : 'text-rose-400 font-bold';
 
       document.getElementById('stat-repairs').innerText = totalFleetRepairs;
+      document.getElementById('stat-discoveries').innerText = totalDiscoveries;
 
       // Settings tab stats
+      document.getElementById('metric-exports').innerText = totalSinkExports;
+      document.getElementById('metric-source-links').innerText = activeVeinsCount;
+      document.getElementById('metric-depleted-veins').innerText = depletedVeinsCount;
       document.getElementById('metric-payloads').innerText = payloads.length;
       document.getElementById('metric-broken').innerText = nodes.filter(n => n.isBroken).length;
-      document.getElementById('metric-drones-count').innerText = drones.length;
+      document.getElementById('metric-drones-count').innerText = `${discoveryBots.length} / ${drones.length}`;
 
-      // Fleet tab list
+      // Discovery Scouts list
+      const scoutsContainer = document.getElementById('fleet-scouts-container');
+      if (scoutsContainer) {
+        scoutsContainer.innerHTML = discoveryBots.map(b => `
+          <div class="tech-panel p-2.5 rounded-lg border border-cyan-900/60 space-y-1">
+            <div class="flex justify-between items-center text-xs">
+              <span class="font-bold text-cyan-300 flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full ${b.state === 'drilling_tap' ? 'bg-emerald-400 animate-ping' : b.state === 'seeking_vein' ? 'bg-cyan-400' : 'bg-sky-500'}"></span>
+                ${b.id}
+              </span>
+              <span class="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-cyan-950 text-cyan-300">
+                ${b.state.replace('_', ' ')}
+              </span>
+            </div>
+            <p class="text-[11px] text-slate-400 leading-tight">${b.activeTaskDesc}</p>
+          </div>
+        `).join('');
+      }
+
+      // Repair Fleet list
       const fleetContainer = document.getElementById('fleet-drones-container');
       if (fleetContainer) {
         fleetContainer.innerHTML = drones.map(d => {
@@ -1614,8 +2575,8 @@
 
     // Launch Application
     window.onload = function() {
-      resizeCanvas();
-      positionNodesInGrid();
+      centerCamera();
+      positionNodesInCircle();
       generateHighDensityMesh();
       setupInteractions();
       requestAnimationFrame(gameLoop);
