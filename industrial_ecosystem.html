@@ -1,0 +1,1625 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mesh Factory Ecosystem - Multi-Hop Autonomous Logistics</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@500;600;700&display=swap');
+
+    :root {
+      --bg-dark: #080c14;
+      --panel-bg: rgba(12, 19, 31, 0.92);
+      --border-color: rgba(56, 189, 248, 0.28);
+    }
+
+    body {
+      font-family: 'Rajdhani', sans-serif;
+      background-color: var(--bg-dark);
+      color: #e2e8f0;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .font-mono-tech {
+      font-family: 'Share Tech Mono', monospace;
+    }
+
+    .tech-panel {
+      background: var(--panel-bg);
+      border: 1px solid var(--border-color);
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.8), inset 0 0 15px rgba(56, 189, 248, 0.05);
+      backdrop-filter: blur(12px);
+    }
+
+    ::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 3px;
+    }
+
+    input[type=range] {
+      -webkit-appearance: none;
+      background: #1e293b;
+      border-radius: 4px;
+      height: 5px;
+    }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      height: 14px;
+      width: 14px;
+      border-radius: 50%;
+      background: #38bdf8;
+      cursor: pointer;
+      box-shadow: 0 0 8px rgba(56, 189, 248, 0.8);
+      border: 2px solid #0f172a;
+    }
+
+    .custom-badge {
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      text-transform: uppercase;
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body class="w-screen h-screen flex flex-col justify-between selection:bg-cyan-500 selection:text-black">
+
+  <!-- TOP HEADER HUD -->
+  <header class="w-full tech-panel border-b border-sky-900/50 px-4 py-2 flex flex-wrap items-center justify-between z-20 gap-3">
+    <div class="flex items-center space-x-3">
+      <div class="w-10 h-10 rounded-lg bg-sky-950 border border-sky-500/50 flex items-center justify-center text-sky-400 shadow-md">
+        <i class="fa-solid fa-diagram-project text-xl"></i>
+      </div>
+      <div>
+        <h1 class="text-lg font-bold tracking-wider text-sky-400 uppercase flex items-center gap-2">
+          SYNAPSE MESH // <span class="text-slate-100 font-semibold text-base tracking-normal">36-Node Interconnected Ecology</span>
+        </h1>
+        <p class="text-[11px] text-slate-400 font-mono-tech flex items-center gap-2">
+          <span class="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+          AUTONOMOUS MULTI-STOP RESOURCE HARVESTING &amp; FIELD REPAIRS
+        </p>
+      </div>
+    </div>
+
+    <!-- Live Telemetry Counters -->
+    <div class="flex items-center flex-wrap gap-3 font-mono-tech text-xs">
+      <div class="px-2.5 py-1 rounded bg-slate-900/80 border border-slate-700/60 flex items-center gap-1.5">
+        <span class="text-slate-400">NODES:</span>
+        <span class="text-sky-400 font-bold">36 (6x6)</span>
+      </div>
+      <div class="px-2.5 py-1 rounded bg-slate-900/80 border border-slate-700/60 flex items-center gap-1.5">
+        <span class="text-slate-400">CONDUITS:</span>
+        <span id="stat-links" class="text-amber-400 font-bold">0</span>
+      </div>
+      <div class="px-2.5 py-1 rounded bg-slate-900/80 border border-slate-700/60 flex items-center gap-1.5">
+        <span class="text-slate-400">PLANT HEALTH:</span>
+        <span id="stat-plant-health" class="text-emerald-400 font-bold">100%</span>
+      </div>
+      <div class="px-2.5 py-1 rounded bg-slate-900/80 border border-slate-700/60 flex items-center gap-1.5">
+        <span class="text-slate-400">FLEET REPAIRS:</span>
+        <span id="stat-repairs" class="text-purple-400 font-bold">0</span>
+      </div>
+    </div>
+
+    <!-- Master Controls -->
+    <div class="flex items-center gap-2 font-mono-tech">
+      <button id="btn-connect-mode" class="px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs transition flex items-center gap-1.5">
+        <i class="fa-solid fa-link text-sky-400"></i> <span id="connect-mode-label">LINK TOOL</span>
+      </button>
+
+      <button id="btn-pause" class="px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs transition">
+        <i class="fa-solid fa-pause mr-1"></i> PAUSE
+      </button>
+
+      <div class="flex rounded bg-slate-900 p-0.5 border border-slate-700 text-xs">
+        <button data-speed="1" class="speed-btn px-2 py-1 rounded bg-sky-600 text-white font-bold transition">1x</button>
+        <button data-speed="2" class="speed-btn px-2 py-1 rounded text-slate-400 hover:text-white transition">2x</button>
+        <button data-speed="4" class="speed-btn px-2 py-1 rounded text-slate-400 hover:text-white transition">4x</button>
+      </div>
+
+      <button id="btn-stress-random" class="px-2.5 py-1.5 rounded bg-rose-950/80 hover:bg-rose-900 border border-rose-500/50 text-rose-300 text-xs transition" title="Trigger random system failures">
+        <i class="fa-solid fa-bolt mr-1"></i> FAULT
+      </button>
+
+      <button id="btn-reset-view" class="px-2 py-1.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-300 text-xs" title="Reset Camera View">
+        <i class="fa-solid fa-crosshairs"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN CANVAS & WORKSPACE -->
+  <main class="relative flex-1 w-full h-full flex overflow-hidden">
+    <!-- Viewport Canvas -->
+    <div class="relative flex-1 h-full bg-[#060a10] overflow-hidden select-none">
+      <canvas id="meshCanvas" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
+
+      <!-- Category Filter / Jump Bar (Top left) -->
+      <div class="absolute top-3 left-3 z-10 flex flex-wrap gap-1 pointer-events-auto">
+        <div class="tech-panel p-1.5 rounded-lg flex items-center gap-1 text-[11px] font-mono-tech">
+          <span class="text-slate-400 px-1 font-bold">CATEGORIES:</span>
+          <button data-cat="0" class="cat-pill px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40">1. Collection</button>
+          <button data-cat="1" class="cat-pill px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">2. Refine</button>
+          <button data-cat="2" class="cat-pill px-2 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-500/40">3. Merge</button>
+          <button data-cat="3" class="cat-pill px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/40">4. Shape</button>
+          <button data-cat="4" class="cat-pill px-2 py-0.5 rounded bg-pink-500/20 text-pink-300 border border-pink-500/40">5. Detail</button>
+          <button data-cat="5" class="cat-pill px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">6. Assembly</button>
+        </div>
+      </div>
+
+      <!-- Canvas Interactive Hints -->
+      <div class="absolute bottom-3 left-3 pointer-events-none tech-panel px-3 py-1.5 rounded text-[11px] font-mono-tech text-slate-400 z-10 space-y-0.5">
+        <div><i class="fa-solid fa-arrows-up-down-left-right text-sky-400 mr-1"></i> Drag to pan canvas • Mouse wheel / pinch to zoom</div>
+        <div><i class="fa-solid fa-hand-pointer text-amber-400 mr-1"></i> Click node to inspect, trigger jam, or dispatch emergency repair crew</div>
+        <div id="connect-hint" class="text-sky-300 font-semibold hidden"><i class="fa-solid fa-bolt mr-1"></i> LINK MODE ACTIVE: Click Source Node, then Target Node to bind conveyor pipeline.</div>
+      </div>
+    </div>
+
+    <!-- RIGHT INSPECTOR & FLEET LOGISTICS DOCK -->
+    <aside class="w-80 md:w-96 tech-panel border-l border-sky-900/50 flex flex-col h-full z-10 font-mono-tech overflow-hidden">
+      <!-- Tabs -->
+      <div class="flex border-b border-slate-800 bg-slate-900/80 text-xs">
+        <button id="tab-btn-inspector" class="flex-1 py-2.5 px-3 border-b-2 border-sky-500 font-bold text-sky-400 text-center transition">
+          <i class="fa-solid fa-sliders mr-1"></i> INSPECTOR
+        </button>
+        <button id="tab-btn-fleet" class="flex-1 py-2.5 px-3 border-b-2 border-transparent text-slate-400 hover:text-slate-200 text-center transition">
+          <i class="fa-solid fa-truck-fast mr-1"></i> DRONE FLEET
+        </button>
+        <button id="tab-btn-settings" class="flex-1 py-2.5 px-3 border-b-2 border-transparent text-slate-400 hover:text-slate-200 text-center transition">
+          <i class="fa-solid fa-gear mr-1"></i> CONFIG
+        </button>
+      </div>
+
+      <!-- TAB 1: NODE INSPECTOR -->
+      <div id="tab-view-inspector" class="flex-1 overflow-y-auto p-4 space-y-4">
+        <div id="inspector-placeholder" class="text-center py-12 text-slate-500 text-xs italic">
+          <i class="fa-regular fa-compass text-3xl mb-2 text-slate-600 block"></i>
+          Select any of the 36 nodes on the canvas to inspect real-time buffer reserves, wear state, and repair recipe requirements.
+        </div>
+
+        <div id="inspector-content" class="space-y-4 hidden">
+          <!-- Header card -->
+          <div class="p-3 rounded-lg bg-slate-900/90 border border-slate-700/80 space-y-1 relative">
+            <span id="inspect-cat-badge" class="custom-badge bg-sky-950 text-sky-400 border border-sky-500/40">COLLECTION</span>
+            <h3 id="inspect-name" class="text-base font-bold text-slate-100 uppercase">Iron Quarry</h3>
+            <p id="inspect-desc" class="text-[11px] text-slate-400 leading-tight">Extracts crude ferromag ore veins.</p>
+          </div>
+
+          <!-- Machine Health -->
+          <div class="tech-panel p-3 rounded-lg space-y-2">
+            <div class="flex justify-between items-center text-xs">
+              <span class="text-slate-300">INTEGRITY &amp; WEAR:</span>
+              <span id="inspect-health-val" class="text-emerald-400 font-bold">100%</span>
+            </div>
+            <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+              <div id="inspect-health-bar" class="h-full bg-emerald-500 transition-all duration-300" style="width: 100%"></div>
+            </div>
+            <div class="flex justify-between text-[10px] text-slate-500">
+              <span id="inspect-status-text" class="text-emerald-400 font-bold">STATUS: NOMINAL RUNNING</span>
+              <span id="inspect-wear-text">Wear: 1.0x</span>
+            </div>
+          </div>
+
+          <!-- Input/Output Buffers -->
+          <div class="tech-panel p-3 rounded-lg space-y-2">
+            <div class="text-xs font-bold text-slate-300 uppercase">Buffer Logistics</div>
+            <div class="space-y-1.5 text-xs">
+              <div>
+                <div class="flex justify-between text-[11px] text-slate-400 mb-0.5">
+                  <span id="inspect-input-label">Input Buffer:</span>
+                  <span id="inspect-in-val" class="text-sky-300">0 / 20</span>
+                </div>
+                <div class="w-full h-1.5 bg-slate-800 rounded overflow-hidden">
+                  <div id="inspect-in-bar" class="h-full bg-sky-500 transition-all duration-300" style="width: 0%"></div>
+                </div>
+              </div>
+              <div>
+                <div class="flex justify-between text-[11px] text-slate-400 mb-0.5">
+                  <span id="inspect-output-label">Output Stock:</span>
+                  <span id="inspect-out-val" class="text-amber-300">0 / 20</span>
+                </div>
+                <div class="w-full h-1.5 bg-slate-800 rounded overflow-hidden">
+                  <div id="inspect-out-bar" class="h-full bg-amber-500 transition-all duration-300" style="width: 0%"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Multi-Stop Maintenance Recipe -->
+          <div class="tech-panel p-3 rounded-lg space-y-2 border-amber-500/30">
+            <div class="text-xs font-bold text-amber-400 uppercase flex items-center justify-between">
+              <span>Required Repair Bill of Materials</span>
+              <i class="fa-solid fa-list-check"></i>
+            </div>
+            <p class="text-[10px] text-slate-400 leading-tight">
+              Maintenance units must physically travel &amp; collect these specific components across the network to restore this machine:
+            </p>
+            <div id="inspect-recipe-list" class="space-y-1 text-xs">
+              <!-- Dynamically populated -->
+            </div>
+          </div>
+
+          <!-- Interactive Direct Action Buttons -->
+          <div class="space-y-2 pt-1">
+            <button id="btn-inspect-dispatch" class="w-full py-2 px-3 rounded bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs transition flex items-center justify-center gap-1.5 shadow-md">
+              <i class="fa-solid fa-wrench"></i> Order Dedicated Service Drone
+            </button>
+            <div class="flex gap-2">
+              <button id="btn-inspect-jam" class="flex-1 py-1.5 px-2 rounded bg-rose-950/80 hover:bg-rose-900 border border-rose-500/50 text-rose-300 text-xs transition">
+                <i class="fa-solid fa-triangle-exclamation mr-1"></i> Jam Machine
+              </button>
+              <button id="btn-inspect-clear-links" class="flex-1 py-1.5 px-2 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs transition">
+                <i class="fa-solid fa-scissors mr-1"></i> Sever Links
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: ACTIVE DRONE FLEET & MULTI-STOP ITINERARIES -->
+      <div id="tab-view-fleet" class="flex-1 overflow-y-auto p-4 space-y-3 hidden">
+        <div class="flex justify-between items-center text-xs">
+          <span class="text-slate-300 font-bold uppercase">Autonomous Service Fleet</span>
+          <button id="btn-spawn-drone" class="px-2 py-1 rounded bg-sky-600 hover:bg-sky-500 text-white text-[11px] transition">
+            + Add Drone
+          </button>
+        </div>
+
+        <div class="p-2.5 rounded bg-amber-950/20 border border-amber-500/30 text-[11px] text-slate-300 leading-tight">
+          <i class="fa-solid fa-route text-amber-400 mr-1"></i>
+          <strong>Multi-Stop Routing:</strong> When damage is detected, drones formulate a sequence of stops, flying directly to resource-supplying nodes to gather required parts before heading to the target.
+        </div>
+
+        <div id="fleet-drones-container" class="space-y-2.5">
+          <!-- Drones cards populated via JS -->
+        </div>
+      </div>
+
+      <!-- TAB 3: NETWORK & WEAR SETTINGS -->
+      <div id="tab-view-settings" class="flex-1 overflow-y-auto p-4 space-y-4 hidden">
+        <div class="tech-panel p-3 rounded-lg space-y-3">
+          <div class="flex justify-between items-center text-xs">
+            <span class="text-slate-300">WEAR &amp; TEAR MULTIPLIER:</span>
+            <span id="settings-wear-val" class="text-rose-400 font-bold">1.0x</span>
+          </div>
+          <input type="range" id="slider-wear" min="0.1" max="3.5" step="0.1" value="1.0" class="w-full">
+          <div class="flex justify-between text-[10px] text-slate-500">
+            <span>LOW WEAR (0.1x)</span>
+            <span>STANDARD (1.0x)</span>
+            <span>INTENSIVE (3.5x)</span>
+          </div>
+        </div>
+
+        <div class="tech-panel p-3 rounded-lg space-y-2">
+          <div class="text-xs font-bold text-slate-300 uppercase">Topology Presets</div>
+          <div class="space-y-1.5">
+            <button id="btn-preset-dense" class="w-full py-1.5 px-3 rounded bg-slate-800 hover:bg-slate-700 text-sky-400 text-xs text-left border border-slate-700 transition">
+              <i class="fa-solid fa-diagram-project mr-1.5"></i> High-Density Inter-Mesh
+            </button>
+            <button id="btn-preset-pipeline" class="w-full py-1.5 px-3 rounded bg-slate-800 hover:bg-slate-700 text-amber-400 text-xs text-left border border-slate-700 transition">
+              <i class="fa-solid fa-arrows-split-up-and-left mr-1.5"></i> Staged Cascading Pipelines
+            </button>
+            <button id="btn-preset-clear" class="w-full py-1.5 px-3 rounded bg-rose-950/60 hover:bg-rose-900/80 text-rose-300 text-xs text-left border border-rose-500/30 transition">
+              <i class="fa-solid fa-trash mr-1.5"></i> Clear All Conduits
+            </button>
+          </div>
+        </div>
+
+        <div class="tech-panel p-3 rounded-lg space-y-2">
+          <div class="text-xs font-bold text-slate-300 uppercase">Network Statistics</div>
+          <div class="space-y-1 text-xs text-slate-400">
+            <div class="flex justify-between"><span>Total In-Transit Payloads:</span> <span id="metric-payloads" class="text-slate-200">0</span></div>
+            <div class="flex justify-between"><span>Active Critical Jams:</span> <span id="metric-broken" class="text-rose-400">0</span></div>
+            <div class="flex justify-between"><span>Drones Roaming:</span> <span id="metric-drones-count" class="text-amber-400">0</span></div>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- APPLICATION SCRIPTS -->
+  <script>
+    /* =========================================================================
+       1. DATA DEFINITIONS: 6 CATEGORIES x 6 VARIATIONS (36 NODES)
+       ========================================================================= */
+    const CATEGORIES = [
+      { id: 0, name: 'Resource Collection', code: 'COLLECT', color: '#eab308', itemColor: '#facc15', shape: 'rock' },
+      { id: 1, name: 'Refinement',          code: 'REFINE',  color: '#06b6d4', itemColor: '#22d3ee', shape: 'ingot' },
+      { id: 2, name: 'Merging & Blending',  code: 'MERGE',   color: '#3b82f6', itemColor: '#60a5fa', shape: 'flask' },
+      { id: 3, name: 'Geometry Shaping',    code: 'SHAPE',   color: '#a855f7', itemColor: '#c084fc', shape: 'plate' },
+      { id: 4, name: 'Precision Detail',    code: 'DETAIL',  color: '#ec4899', itemColor: '#f472b6', shape: 'chip' },
+      { id: 5, name: 'Final Assembly',      code: 'ASSEMBLE',color: '#10b981', itemColor: '#34d399', shape: 'mech' }
+    ];
+
+    const VARIATION_NAMES = [
+      // Cat 0: Collection
+      [
+        { name: 'Ferro Quarry', desc: 'Mines heavy iron ore crystals.' },
+        { name: 'Copper Leacher', desc: 'Extracts conductive raw chalcopyrite.' },
+        { name: 'Silicon Dredge', desc: 'Pumps high-purity quartz silicates.' },
+        { name: 'Rare Earth Pit', desc: 'Excavates neodymium & lanthanides.' },
+        { name: 'Polymer Well', desc: 'Harvesters organic hydrocarbon fluids.' },
+        { name: 'Cryo Gas Vent', desc: 'Liquefies inert atmospheric coolants.' }
+      ],
+      // Cat 1: Refinement
+      [
+        { name: 'Smelting Furnace', desc: 'Reduces crude ores into raw bullion.' },
+        { name: 'Acidic Leacher', desc: 'Dissolves impurities in cyanide matrix.' },
+        { name: 'Flotation Cell', desc: 'Separates hydrophilic metal foams.' },
+        { name: 'Fractional Column', desc: 'Distills volatile hydrocarbon fractions.' },
+        { name: 'Arc Smelter', desc: 'Ultra-hot graphite arc vacuum furnace.' },
+        { name: 'Gas Centrifuge', desc: 'Enriches isotopic heavy elements.' }
+      ],
+      // Cat 2: Merging
+      [
+        { name: 'Alloy Crucible', desc: 'Melts super-alloys with titanium.' },
+        { name: 'Polymer Compounder', desc: 'Extrudes reinforced elastomer chains.' },
+        { name: 'Composite Loom', desc: 'Weaves carbon nanotube fiber mesh.' },
+        { name: 'Powder Sinterer', desc: 'Laser melds atomized metallic powders.' },
+        { name: 'Gas Infuser', desc: 'Pressurizes nitrogen into liquid alloys.' },
+        { name: 'Solder Bath', desc: 'Thermal eutectic metal bonding vat.' }
+      ],
+      // Cat 3: Shaping
+      [
+        { name: 'Stamping Press', desc: '5,000-ton hydraulic chassis punch.' },
+        { name: 'Rotary Roll Mill', desc: 'Rolls glowing alloy slabs into girders.' },
+        { name: 'Extrusion Gantry', desc: 'Forces warm alloy through profile dies.' },
+        { name: '5-Axis CNC Lathe', desc: 'Subtractive precision rotary carver.' },
+        { name: 'Hydroformer', desc: 'High-pressure fluid tube shaper.' },
+        { name: 'Forging Hammer', desc: 'Kinetic drop-hammer hardening station.' }
+      ],
+      // Cat 4: Detail
+      [
+        { name: 'Laser Scribe', desc: 'Micron-scale beam wafer cutter.' },
+        { name: 'Photolith Bay', desc: 'Deep ultraviolet optical circuit etcher.' },
+        { name: 'Plasma Etcher', desc: 'Dry reactive ion etching chamber.' },
+        { name: 'Wire Bonder', desc: 'Ultrasonic micro-gold wire stitcher.' },
+        { name: 'Dielectric Coater', desc: 'Atomic layer deposition insulation.' },
+        { name: 'Optical Polisher', desc: 'Angstrom-level mirror face polisher.' }
+      ],
+      // Cat 5: Assembly
+      [
+        { name: 'Articulated Arm Cell', desc: 'Multi-axis high-speed robotic gantry.' },
+        { name: 'Electron Welder', desc: 'Deep penetration vacuum electron welder.' },
+        { name: 'Fastener Rig', desc: 'High-torque automated rivet array.' },
+        { name: 'Logic Integrator', desc: 'Installs master BIOS microchips.' },
+        { name: 'Hermetic Sealer', desc: 'Inert Argon laser canister sealing.' },
+        { name: 'Diagnostic Dock', desc: 'Full automated QA avionics testbed.' }
+      ]
+    ];
+
+    // Build the 36 Nodes array
+    const nodes = [];
+    let nodeIdCounter = 0;
+
+    for (let c = 0; c < 6; c++) {
+      for (let v = 0; v < 6; v++) {
+        const id = `node_${c}_${v}`;
+        const catInfo = CATEGORIES[c];
+        const varInfo = VARIATION_NAMES[c][v];
+
+        // Determine specific repair bill of materials: needs resources from lower/peer stages
+        // Example: To repair a Cat 3 Shaping machine, we might need 2 refined items (Cat 1) + 1 merged alloy (Cat 2)
+        const repairRecipe = [];
+        if (c === 0) {
+          repairRecipe.push({ cat: 0, count: 2, label: 'Raw Minerals' });
+        } else {
+          // Requires 1 or 2 items from preceding stages
+          const prev1 = Math.max(0, c - 1);
+          repairRecipe.push({ cat: prev1, count: 1 + (v % 2), label: `${CATEGORIES[prev1].name} Stock` });
+          if (c > 1) {
+            const prev2 = (c + v) % (c);
+            repairRecipe.push({ cat: prev2, count: 1, label: `${CATEGORIES[prev2].name} Part` });
+          }
+        }
+
+        nodes.push({
+          id,
+          index: nodeIdCounter++,
+          cat: c,
+          varIndex: v,
+          name: varInfo.name,
+          desc: varInfo.desc,
+          catName: catInfo.name,
+          catCode: catInfo.code,
+          color: catInfo.color,
+          itemColor: catInfo.itemColor,
+          shape: catInfo.shape,
+
+          // Coordinates in virtual canvas space
+          x: 0,
+          y: 0,
+          radius: 28,
+
+          // Operational Stats
+          health: 100,
+          isBroken: false,
+          speed: 1.0,
+          progress: 0,
+          inBuffer: c === 0 ? 999 : 2,
+          outBuffer: 4,
+          maxBuffer: 20,
+          totalOutput: 0,
+          repairRecipe,
+
+          // Links
+          outgoing: [], // Array of target node IDs
+          incoming: []  // Array of source node IDs
+        });
+      }
+    }
+
+    // Helper map
+    const nodeMap = new Map();
+    nodes.forEach(n => nodeMap.set(n.id, n));
+
+    // Dynamic Conduits list: { id, from: 'id', to: 'id' }
+    let conduits = [];
+
+    // Conveyor payload items: { id, fromId, toId, progress, speed, color, shape }
+    let payloads = [];
+
+    // Spark & laser visual particles
+    let particles = [];
+
+    /* =========================================================================
+       2. REPAIR DRONES FLEET (MULTI-STOP LOGISTICS ITINERARY)
+       ========================================================================= */
+    let droneCounter = 1;
+    const drones = [
+      createDrone(1, nodes[0].x, nodes[0].y),
+      createDrone(2, nodes[12].x, nodes[12].y),
+      createDrone(3, nodes[24].x, nodes[24].y)
+    ];
+
+    function createDrone(idNum, startX, startY) {
+      return {
+        id: `DRN-${String(idNum).padStart(2, '0')}`,
+        x: startX || 0,
+        y: startY || 0,
+        state: 'idle', // 'idle' | 'routing_gather' | 'traveling_to_target' | 'repairing'
+        targetNodeId: null, // Node that needs the repair
+        itinerary: [],      // Queue of stop nodes: [ { nodeId, neededCat, neededCount, purpose: 'collect'|'repair' } ]
+        currentLegIndex: 0,
+        cargo: {},          // { [catId]: count }
+        activeTaskDesc: 'Patrolling sector',
+        toolAngle: 0,
+        repairTimer: 0
+      };
+    }
+
+    /* =========================================================================
+       3. TOPOLOGY & MESH CONNECTIONS INITIALIZATION
+       ========================================================================= */
+    function positionNodesInGrid() {
+      // 6 Columns (Categories) x 6 Rows (Variations)
+      const colWidth = 260;
+      const rowHeight = 120;
+      const startX = 140;
+      const startY = 110;
+
+      nodes.forEach(node => {
+        // Add subtle staggered offsets for organic industrial appearance
+        const stagger = (node.varIndex % 2 === 0) ? -15 : 15;
+        node.x = startX + node.cat * colWidth + stagger;
+        node.y = startY + node.varIndex * rowHeight;
+      });
+
+      // Update initial drone positions
+      drones.forEach((d, i) => {
+        const anchorNode = nodes[i * 7] || nodes[0];
+        d.x = anchorNode.x;
+        d.y = anchorNode.y;
+      });
+    }
+
+    function addConduit(fromId, toId) {
+      if (fromId === toId) return;
+      // Prevent duplicates
+      const exists = conduits.some(c => c.from === fromId && c.to === toId);
+      if (exists) return;
+
+      conduits.push({
+        id: `${fromId}->${toId}`,
+        from: fromId,
+        to: toId
+      });
+
+      const src = nodeMap.get(fromId);
+      const dst = nodeMap.get(toId);
+      if (src && !src.outgoing.includes(toId)) src.outgoing.push(toId);
+      if (dst && !dst.incoming.includes(fromId)) dst.incoming.push(fromId);
+    }
+
+    function removeConduitsForNode(nodeId) {
+      conduits = conduits.filter(c => c.from !== nodeId && c.to !== nodeId);
+      nodes.forEach(n => {
+        n.outgoing = n.outgoing.filter(id => id !== nodeId);
+        n.incoming = n.incoming.filter(id => id !== nodeId);
+      });
+    }
+
+    function generateHighDensityMesh() {
+      conduits = [];
+      nodes.forEach(n => {
+        n.outgoing = [];
+        n.incoming = [];
+      });
+
+      // 1. Primary forward progression: Connect each node in Cat C to 2 or 3 nodes in Cat C+1
+      for (let c = 0; c < 5; c++) {
+        const currentCol = nodes.filter(n => n.cat === c);
+        const nextCol = nodes.filter(n => n.cat === c + 1);
+
+        currentCol.forEach((src, v) => {
+          // Connect to direct peer and neighbors
+          const target1 = nextCol[v % nextCol.length];
+          const target2 = nextCol[(v + 1) % nextCol.length];
+          addConduit(src.id, target1.id);
+          addConduit(src.id, target2.id);
+
+          // Occasional diagonal link
+          if (v % 2 === 0) {
+            const target3 = nextCol[(v + 4) % nextCol.length];
+            addConduit(src.id, target3.id);
+          }
+        });
+      }
+
+      // 2. Cross-category inter-mesh and feedback links (e.g. from Shaping back to Merging, or Assembly to Detail)
+      addConduit(nodes[20].id, nodes[8].id);  // Shaping -> Refine feedback
+      addConduit(nodes[26].id, nodes[14].id); // Detail -> Merge feedback
+      addConduit(nodes[32].id, nodes[18].id); // Assembly -> Shape feedback
+      addConduit(nodes[3].id, nodes[14].id);  // Collection direct hop to Merging
+      addConduit(nodes[9].id, nodes[24].id);  // Refine direct hop to Detail
+    }
+
+    function generateLinearPipelinePreset() {
+      conduits = [];
+      nodes.forEach(n => {
+        n.outgoing = [];
+        n.incoming = [];
+      });
+
+      // Direct 1-to-1 parallel streams
+      for (let v = 0; v < 6; v++) {
+        for (let c = 0; c < 5; c++) {
+          const from = nodes.find(n => n.cat === c && n.varIndex === v);
+          const to = nodes.find(n => n.cat === c + 1 && n.varIndex === v);
+          if (from && to) addConduit(from.id, to.id);
+        }
+      }
+    }
+
+    /* =========================================================================
+       4. SIMULATION ENGINE: PROCESS, WEAR & CONVEYORS
+       ========================================================================= */
+    let simSpeed = 1.0;
+    let isPaused = false;
+    let globalWearMult = 1.0;
+    let totalFleetRepairs = 0;
+
+    function updateSimulation(dt) {
+      if (isPaused) return;
+      const effectiveDt = dt * simSpeed;
+
+      // A. Machine degradation and manufacturing
+      nodes.forEach(node => {
+        // Natural wear if machine is functional
+        if (!node.isBroken) {
+          const wearDelta = 0.035 * node.speed * globalWearMult * effectiveDt;
+          node.health = Math.max(0, node.health - wearDelta);
+
+          if (node.health <= 0) {
+            node.health = 0;
+            node.isBroken = true;
+            spawnSparks(node.x, node.y, 20, '#ef4444');
+            // Check if any drone can respond
+            dispatchDroneForNode(node.id);
+          }
+        }
+
+        // Operation progress
+        const isMiner = node.cat === 0;
+        const hasInput = isMiner ? true : (node.inBuffer > 0);
+        const hasOutSpace = node.outBuffer < node.maxBuffer;
+        const operational = !node.isBroken && node.health > 5;
+
+        if (hasInput && hasOutSpace && operational) {
+          const efficiency = Math.max(0.2, node.health / 100);
+          node.progress += 0.45 * node.speed * efficiency * effectiveDt;
+
+          if (node.progress >= 1.0) {
+            node.progress = 0;
+            if (!isMiner) node.inBuffer = Math.max(0, node.inBuffer - 1);
+            node.outBuffer = Math.min(node.maxBuffer, node.outBuffer + 1);
+            node.totalOutput++;
+
+            // Tiny mechanical discharge spark
+            if (Math.random() < 0.25) {
+              spawnSparks(node.x, node.y, 2, node.color);
+            }
+          }
+        }
+
+        // Forward conveyor dispatch: send output to connected nodes that have buffer space
+        if (node.outBuffer > 0 && node.outgoing.length > 0) {
+          // Find an outgoing node with lowest buffer
+          const targets = node.outgoing
+            .map(id => nodeMap.get(id))
+            .filter(t => t && t.inBuffer < t.maxBuffer);
+
+          if (targets.length > 0) {
+            // Select least filled target
+            targets.sort((a, b) => a.inBuffer - b.inBuffer);
+            const target = targets[0];
+
+            node.outBuffer--;
+            payloads.push({
+              id: Math.random().toString(),
+              fromId: node.id,
+              toId: target.id,
+              progress: 0,
+              speed: 0.35 + Math.random() * 0.1,
+              color: node.itemColor,
+              shape: node.shape
+            });
+          }
+        }
+      });
+
+      // B. Update Conveyor Payloads along conduits
+      for (let i = payloads.length - 1; i >= 0; i--) {
+        const p = payloads[i];
+        p.progress += p.speed * effectiveDt;
+
+        if (p.progress >= 1.0) {
+          const target = nodeMap.get(p.toId);
+          if (target) {
+            target.inBuffer = Math.min(target.maxBuffer, target.inBuffer + 1);
+          }
+          payloads.splice(i, 1);
+        }
+      }
+
+      // C. Autonomous Multi-Hop Maintenance Fleet Logic
+      updateDronesFleet(effectiveDt);
+
+      // D. Particle physics
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.x += pt.vx;
+        pt.y += pt.vy;
+        pt.alpha -= pt.decay;
+        if (pt.alpha <= 0) particles.splice(i, 1);
+      }
+    }
+
+    /* =========================================================================
+       5. MULTI-STOP ITINERARY PLANNER & DRONE BEHAVIOR
+       ========================================================================= */
+    function dispatchDroneForNode(damagedNodeId) {
+      const target = nodeMap.get(damagedNodeId);
+      if (!target) return;
+
+      // Check if a drone is already handling this target
+      const alreadyAssigned = drones.some(d => d.targetNodeId === damagedNodeId);
+      if (alreadyAssigned) return;
+
+      // Find an available idle or roaming drone
+      const availableDrone = drones.find(d => d.state === 'idle') || 
+                             drones.find(d => d.state === 'patrolling');
+      if (!availableDrone) return;
+
+      planDroneMultiStopMission(availableDrone, target);
+    }
+
+    function planDroneMultiStopMission(drone, targetNode) {
+      drone.targetNodeId = targetNode.id;
+      drone.cargo = {};
+      drone.itinerary = [];
+      drone.currentLegIndex = 0;
+
+      // Analyze required repair recipe
+      const recipe = targetNode.repairRecipe;
+
+      // For each required category, locate the best supply node with available stock
+      recipe.forEach(req => {
+        // Find nodes matching this category that have stock > 0
+        const matchingSuppliers = nodes.filter(n => n.cat === req.cat && n.outBuffer > 0 && !n.isBroken);
+
+        let chosenSupplier = null;
+        if (matchingSuppliers.length > 0) {
+          // Sort by proximity to current drone location
+          matchingSuppliers.sort((a, b) => Math.hypot(a.x - drone.x, a.y - drone.y) - Math.hypot(b.x - drone.x, b.y - drone.y));
+          chosenSupplier = matchingSuppliers[0];
+        } else {
+          // If no node has buffer, pick any healthy supplier of that category
+          const fallback = nodes.filter(n => n.cat === req.cat);
+          chosenSupplier = fallback[Math.floor(Math.random() * fallback.length)];
+        }
+
+        if (chosenSupplier) {
+          drone.itinerary.push({
+            nodeId: chosenSupplier.id,
+            neededCat: req.cat,
+            neededCount: req.count,
+            label: req.label,
+            purpose: 'collect'
+          });
+        }
+      });
+
+      // The FINAL stop is the damaged node itself to effect repairs
+      drone.itinerary.push({
+        nodeId: targetNode.id,
+        purpose: 'repair',
+        label: targetNode.name
+      });
+
+      drone.state = 'routing_gather';
+      drone.activeTaskDesc = `Heading to collect ${drone.itinerary[0]?.label || 'parts'}`;
+    }
+
+    function updateDronesFleet(effectiveDt) {
+      drones.forEach(drone => {
+        // IDLE STATE: Look for most degraded station in entire plant
+        if (drone.state === 'idle') {
+          let criticalNode = null;
+          let lowestHP = 80; // Trigger threshold
+
+          nodes.forEach(n => {
+            const effectiveScore = n.isBroken ? -100 : n.health;
+            if (effectiveScore < lowestHP) {
+              // Ensure no other drone is servicing it
+              const beingHandled = drones.some(d => d !== drone && d.targetNodeId === n.id);
+              if (!beingHandled) {
+                lowestHP = effectiveScore;
+                criticalNode = n;
+              }
+            }
+          });
+
+          if (criticalNode) {
+            planDroneMultiStopMission(drone, criticalNode);
+          } else {
+            // Gentle hovering patrol
+            drone.toolAngle += 0.03;
+            drone.x += Math.sin(drone.toolAngle) * 0.4;
+            drone.y += Math.cos(drone.toolAngle) * 0.4;
+            drone.activeTaskDesc = 'Patrolling Facility';
+          }
+          return;
+        }
+
+        // EXECUTION OF MULTI-STOP ITINERARY
+        if (drone.state === 'routing_gather') {
+          const currentStop = drone.itinerary[drone.currentLegIndex];
+          if (!currentStop) {
+            drone.state = 'idle';
+            return;
+          }
+
+          const stopNode = nodeMap.get(currentStop.nodeId);
+          if (!stopNode) {
+            drone.state = 'idle';
+            return;
+          }
+
+          // Move towards stop node
+          const dx = stopNode.x - drone.x;
+          const dy = stopNode.y - drone.y;
+          const dist = Math.hypot(dx, dy);
+
+          const droneSpeed = 160 * effectiveDt;
+
+          if (dist > 12) {
+            drone.x += (dx / dist) * droneSpeed;
+            drone.y += (dy / dist) * droneSpeed;
+            drone.activeTaskDesc = `Waypoint ${drone.currentLegIndex + 1}/${drone.itinerary.length}: Collecting at ${stopNode.name}`;
+          } else {
+            // Reached gathering node: Harvest supplies
+            if (currentStop.purpose === 'collect') {
+              // Consume item from node output buffer
+              const taken = Math.min(stopNode.outBuffer, currentStop.neededCount);
+              stopNode.outBuffer = Math.max(0, stopNode.outBuffer - taken);
+              drone.cargo[currentStop.neededCat] = (drone.cargo[currentStop.neededCat] || 0) + currentStop.neededCount;
+
+              spawnSparks(stopNode.x, stopNode.y, 8, stopNode.color);
+
+              // Advance to next stop
+              drone.currentLegIndex++;
+              if (drone.currentLegIndex < drone.itinerary.length - 1) {
+                const next = drone.itinerary[drone.currentLegIndex];
+                drone.activeTaskDesc = `Gathered parts. Flying to ${nodeMap.get(next.nodeId)?.name || 'next depot'}`;
+              } else {
+                // Final leg is the repair target!
+                drone.state = 'traveling_to_target';
+                drone.activeTaskDesc = `Supplies Secured! En route to target repair`;
+              }
+            }
+          }
+        } else if (drone.state === 'traveling_to_target') {
+          const target = nodeMap.get(drone.targetNodeId);
+          if (!target) {
+            drone.state = 'idle';
+            return;
+          }
+
+          const dx = target.x - drone.x;
+          const dy = target.y - drone.y;
+          const dist = Math.hypot(dx, dy);
+          const droneSpeed = 175 * effectiveDt;
+
+          if (dist > 10) {
+            drone.x += (dx / dist) * droneSpeed;
+            drone.y += (dy / dist) * droneSpeed;
+          } else {
+            // Arrived at target: Begin repair overhaul
+            drone.state = 'repairing';
+            drone.repairTimer = 0;
+            drone.activeTaskDesc = `Overhauling ${target.name}`;
+          }
+        } else if (drone.state === 'repairing') {
+          const target = nodeMap.get(drone.targetNodeId);
+          if (!target) {
+            drone.state = 'idle';
+            return;
+          }
+
+          drone.repairTimer += effectiveDt;
+
+          // Repair laser / welding sparks
+          if (Math.random() < 0.45) {
+            spawnSparks(target.x + (Math.random() - 0.5) * 20, target.y + (Math.random() - 0.5) * 20, 3, '#38bdf8');
+          }
+
+          // Restore node health
+          target.health = Math.min(100, target.health + 30 * effectiveDt);
+
+          if (target.health > 15) {
+            target.isBroken = false;
+          }
+
+          // Once restored to 100%, mission completed
+          if (target.health >= 100 || drone.repairTimer > 4.5) {
+            target.health = 100;
+            target.isBroken = false;
+            totalFleetRepairs++;
+            drone.state = 'idle';
+            drone.targetNodeId = null;
+            drone.itinerary = [];
+            drone.cargo = {};
+            drone.activeTaskDesc = 'Service completed. Standby';
+            spawnSparks(drone.x, drone.y, 25, '#10b981');
+          }
+        }
+      });
+    }
+
+    function spawnSparks(x, y, count = 4, color = '#f59e0b') {
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 1.2 + Math.random() * 3.5;
+        particles.push({
+          x, y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          alpha: 1.0,
+          decay: 0.03 + Math.random() * 0.05,
+          color,
+          size: 1.5 + Math.random() * 2
+        });
+      }
+    }
+
+    /* =========================================================================
+       6. CANVAS RENDERING & CAMERA PAN / ZOOM
+       ========================================================================= */
+    const canvas = document.getElementById('meshCanvas');
+    const ctx = canvas.getContext('2d');
+
+    let camera = {
+      x: 30,
+      y: 0,
+      zoom: 0.85
+    };
+
+    let isDragging = false;
+    let dragStart = { x: 0, y: 0 };
+    let hoveredNode = null;
+    let selectedNodeId = null;
+
+    // Connect mode state: [firstClickedNodeId]
+    let isConnectMode = false;
+    let connectSourceId = null;
+
+    function resizeCanvas() {
+      canvas.width = canvas.parentElement.clientWidth;
+      canvas.height = canvas.parentElement.clientHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+
+    function screenToWorld(sx, sy) {
+      return {
+        x: (sx - camera.x) / camera.zoom,
+        y: (sy - camera.y) / camera.zoom
+      };
+    }
+
+    function worldToScreen(wx, wy) {
+      return {
+        x: wx * camera.zoom + camera.x,
+        y: wy * camera.zoom + camera.y
+      };
+    }
+
+    function renderCanvas() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      ctx.save();
+      // Apply camera transformation
+      ctx.translate(camera.x, camera.y);
+      ctx.scale(camera.zoom, camera.zoom);
+
+      // 1. Tech grid background
+      drawIndustrialGrid();
+
+      // 2. Category zone ambient columns
+      drawCategoryZoneBands();
+
+      // 3. Conduits & Pipelines
+      drawConduits();
+
+      // 4. In-transit Conveyor Payloads
+      drawPayloads();
+
+      // 5. Multi-Stop Drone Breadcrumb Paths
+      drawDroneFlightPaths();
+
+      // 6. Draw 36 Nodes
+      drawNodes();
+
+      // 7. Draw Autonomous Service Drones
+      drawDrones();
+
+      // 8. Particles
+      drawParticles();
+
+      // 9. Link Mode active rubberband line
+      if (isConnectMode && connectSourceId && hoveredNode) {
+        const src = nodeMap.get(connectSourceId);
+        if (src) {
+          ctx.beginPath();
+          ctx.moveTo(src.x, src.y);
+          ctx.lineTo(hoveredNode.x, hoveredNode.y);
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 3;
+          ctx.setLineDash([6, 6]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+      }
+
+      ctx.restore();
+    }
+
+    function drawIndustrialGrid() {
+      const step = 80;
+      const left = -400;
+      const right = 2000;
+      const top = -400;
+      const bottom = 1200;
+
+      ctx.strokeStyle = 'rgba(30, 41, 59, 0.35)';
+      ctx.lineWidth = 1;
+
+      for (let x = left; x <= right; x += step) {
+        ctx.beginPath();
+        ctx.moveTo(x, top);
+        ctx.lineTo(x, bottom);
+        ctx.stroke();
+      }
+      for (let y = top; y <= bottom; y += step) {
+        ctx.beginPath();
+        ctx.moveTo(left, y);
+        ctx.lineTo(right, y);
+        ctx.stroke();
+      }
+    }
+
+    function drawCategoryZoneBands() {
+      const colWidth = 260;
+      const startX = 140;
+
+      CATEGORIES.forEach((cat, c) => {
+        const cx = startX + c * colWidth;
+        // Ambient column glow
+        const grad = ctx.createLinearGradient(cx - 100, 0, cx + 100, 0);
+        grad.addColorStop(0, 'rgba(15, 23, 42, 0)');
+        grad.addColorStop(0.5, `${cat.color}09`);
+        grad.addColorStop(1, 'rgba(15, 23, 42, 0)');
+
+        ctx.fillStyle = grad;
+        ctx.fillRect(cx - 110, -100, 220, 950);
+
+        // Header Category Label
+        ctx.font = 'bold 13px "Share Tech Mono"';
+        ctx.fillStyle = `${cat.color}aa`;
+        ctx.textAlign = 'center';
+        ctx.fillText(`ZONE 0${c + 1} // ${cat.name.toUpperCase()}`, cx, 20);
+      });
+    }
+
+    function drawConduits() {
+      conduits.forEach(c => {
+        const from = nodeMap.get(c.from);
+        const to = nodeMap.get(c.to);
+        if (!from || !to) return;
+
+        // Pipe casing
+        ctx.beginPath();
+        ctx.moveTo(from.x, from.y);
+        ctx.lineTo(to.x, to.y);
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 6;
+        ctx.stroke();
+
+        // Pulsing flow core
+        ctx.strokeStyle = `${from.color}55`;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      });
+    }
+
+    function drawPayloads() {
+      payloads.forEach(p => {
+        const from = nodeMap.get(p.fromId);
+        const to = nodeMap.get(p.toId);
+        if (!from || !to) return;
+
+        const curX = from.x + (to.x - from.x) * p.progress;
+        const curY = from.y + (to.y - from.y) * p.progress;
+
+        ctx.save();
+        ctx.fillStyle = p.color;
+        ctx.shadowColor = p.color;
+        ctx.shadowBlur = 8;
+        ctx.beginPath();
+
+        if (p.shape === 'rock') {
+          ctx.arc(curX, curY, 4, 0, Math.PI * 2);
+        } else if (p.shape === 'ingot' || p.shape === 'plate') {
+          ctx.rect(curX - 4, curY - 2.5, 8, 5);
+        } else {
+          ctx.rect(curX - 3.5, curY - 3.5, 7, 7);
+        }
+        ctx.fill();
+        ctx.restore();
+      });
+    }
+
+    function drawDroneFlightPaths() {
+      drones.forEach(drone => {
+        if (drone.itinerary && drone.itinerary.length > 0 && drone.state !== 'idle') {
+          ctx.save();
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([5, 4]);
+
+          // Draw dotted spline connecting drone -> remaining stops
+          ctx.beginPath();
+          ctx.moveTo(drone.x, drone.y);
+
+          for (let i = drone.currentLegIndex; i < drone.itinerary.length; i++) {
+            const stop = nodeMap.get(drone.itinerary[i].nodeId);
+            if (stop) {
+              ctx.lineTo(stop.x, stop.y);
+            }
+          }
+
+          ctx.strokeStyle = 'rgba(251, 191, 36, 0.7)';
+          ctx.stroke();
+          ctx.restore();
+        }
+      });
+    }
+
+    function drawNodes() {
+      nodes.forEach(node => {
+        const isHovered = hoveredNode?.id === node.id;
+        const isSelected = selectedNodeId === node.id;
+        const radius = node.radius;
+
+        ctx.save();
+
+        // Selection ring
+        if (isSelected || isHovered) {
+          ctx.beginPath();
+          ctx.arc(node.x, node.y, radius + 8, 0, Math.PI * 2);
+          ctx.strokeStyle = isSelected ? '#38bdf8' : 'rgba(255, 255, 255, 0.4)';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+
+        // Fault warning aura
+        if (node.isBroken) {
+          ctx.beginPath();
+          ctx.arc(node.x, node.y, radius + 12, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(239, 68, 68, 0.22)';
+          ctx.fill();
+        }
+
+        // Node base circle
+        ctx.beginPath();
+        ctx.arc(node.x, node.y, radius, 0, Math.PI * 2);
+        ctx.fillStyle = node.isBroken ? '#1e1014' : '#0c1322';
+        ctx.fill();
+        ctx.strokeStyle = node.isBroken ? '#ef4444' : node.color;
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+
+        // Machine Health arc indicator
+        ctx.beginPath();
+        const startAng = -Math.PI / 2;
+        const endAng = startAng + (Math.PI * 2 * (node.health / 100));
+        ctx.arc(node.x, node.y, radius + 3, startAng, endAng);
+        ctx.strokeStyle = node.health > 50 ? '#10b981' : node.health > 25 ? '#f59e0b' : '#ef4444';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+
+        // Variation Name & Buffers
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        ctx.font = 'bold 9.5px "Rajdhani"';
+        ctx.fillStyle = '#f1f5f9';
+        ctx.fillText(node.name.toUpperCase(), node.x, node.y - 6);
+
+        ctx.font = '9px "Share Tech Mono"';
+        if (node.isBroken) {
+          ctx.fillStyle = '#ef4444';
+          ctx.fillText('FAULT', node.x, node.y + 7);
+        } else {
+          ctx.fillStyle = '#94a3b8';
+          ctx.fillText(`OUT: ${node.outBuffer}`, node.x, node.y + 7);
+        }
+
+        ctx.restore();
+      });
+    }
+
+    function drawDrones() {
+      drones.forEach(drone => {
+        ctx.save();
+        ctx.translate(drone.x, drone.y);
+
+        // Drone Thruster Field
+        ctx.beginPath();
+        ctx.arc(0, 0, 11, 0, Math.PI * 2);
+        ctx.fillStyle = drone.state === 'repairing' ? 'rgba(56, 189, 248, 0.3)' : 'rgba(245, 158, 11, 0.2)';
+        ctx.fill();
+
+        // Chassis
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(-10, -5, 20, 10);
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(-10, -5, 20, 10);
+
+        // Drone Rotors
+        [-8, 8].forEach(ox => {
+          ctx.beginPath();
+          ctx.arc(ox, 0, 4, 0, Math.PI * 2);
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        });
+
+        // Optical Sensor Eye
+        ctx.beginPath();
+        ctx.arc(0, 0, 2.5, 0, Math.PI * 2);
+        ctx.fillStyle = drone.state === 'repairing' ? '#38bdf8' : '#fbbf24';
+        ctx.fill();
+
+        // Cargo carried badge
+        const cargoCount = Object.values(drone.cargo).reduce((a, b) => a + b, 0);
+        if (cargoCount > 0) {
+          ctx.fillStyle = '#10b981';
+          ctx.font = 'bold 8px "Share Tech Mono"';
+          ctx.fillText(`+${cargoCount}`, 12, -7);
+        }
+
+        // Active Repair Laser Beam
+        if (drone.state === 'repairing' && drone.targetNodeId) {
+          const target = nodeMap.get(drone.targetNodeId);
+          if (target) {
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(target.x - drone.x, target.y - drone.y);
+            ctx.strokeStyle = 'rgba(56, 189, 248, 0.9)';
+            ctx.lineWidth = 2.5;
+            ctx.shadowColor = '#38bdf8';
+            ctx.shadowBlur = 10;
+            ctx.stroke();
+          }
+        }
+
+        ctx.restore();
+      });
+    }
+
+    function drawParticles() {
+      particles.forEach(p => {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fillStyle = p.color;
+        ctx.globalAlpha = p.alpha;
+        ctx.fill();
+        ctx.restore();
+      });
+    }
+
+    /* =========================================================================
+       7. INTERACTIVITY & INPUT CONTROLS
+       ========================================================================= */
+    function setupInteractions() {
+      // Mouse drag pan
+      canvas.addEventListener('mousedown', (e) => {
+        if (e.button === 0) {
+          isDragging = true;
+          dragStart = { x: e.clientX, y: e.clientY };
+        }
+      });
+
+      window.addEventListener('mouseup', () => {
+        isDragging = false;
+      });
+
+      canvas.addEventListener('mousemove', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        const my = e.clientY - rect.top;
+
+        if (isDragging) {
+          camera.x += e.clientX - dragStart.x;
+          camera.y += e.clientY - dragStart.y;
+          dragStart = { x: e.clientX, y: e.clientY };
+        }
+
+        // Detect hover over nodes
+        const worldPos = screenToWorld(mx, my);
+        hoveredNode = nodes.find(n => Math.hypot(n.x - worldPos.x, n.y - worldPos.y) <= n.radius) || null;
+      });
+
+      // Mouse wheel zoom
+      canvas.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const rect = canvas.getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        const my = e.clientY - rect.top;
+
+        const zoomFactor = e.deltaY < 0 ? 1.1 : 0.9;
+        const newZoom = Math.min(2.5, Math.max(0.35, camera.zoom * zoomFactor));
+
+        // Zoom relative to cursor point
+        camera.x = mx - (mx - camera.x) * (newZoom / camera.zoom);
+        camera.y = my - (my - camera.y) * (newZoom / camera.zoom);
+        camera.zoom = newZoom;
+      }, { passive: false });
+
+      // Node Clicking (Selection & Connection Mode)
+      canvas.addEventListener('click', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const worldPos = screenToWorld(e.clientX - rect.left, e.clientY - rect.top);
+        const clicked = nodes.find(n => Math.hypot(n.x - worldPos.x, n.y - worldPos.y) <= n.radius);
+
+        if (isConnectMode) {
+          if (clicked) {
+            if (!connectSourceId) {
+              connectSourceId = clicked.id;
+            } else {
+              addConduit(connectSourceId, clicked.id);
+              connectSourceId = null;
+              updateHUD();
+            }
+          } else {
+            connectSourceId = null;
+          }
+          return;
+        }
+
+        if (clicked) {
+          selectedNodeId = clicked.id;
+          inspectNode(clicked);
+          // Switch to inspector tab
+          document.getElementById('tab-btn-inspector').click();
+        }
+      });
+
+      // Reset camera view
+      document.getElementById('btn-reset-view').addEventListener('click', () => {
+        camera = { x: 30, y: 0, zoom: 0.85 };
+      });
+
+      // Link tool toggle
+      const connectBtn = document.getElementById('btn-connect-mode');
+      const connectHint = document.getElementById('connect-hint');
+      connectBtn.addEventListener('click', () => {
+        isConnectMode = !isConnectMode;
+        connectSourceId = null;
+        connectBtn.classList.toggle('bg-sky-600', isConnectMode);
+        connectBtn.classList.toggle('text-white', isConnectMode);
+        connectHint.classList.toggle('hidden', !isConnectMode);
+      });
+
+      // Simulation Play/Pause & Speed
+      document.getElementById('btn-pause').addEventListener('click', function() {
+        isPaused = !isPaused;
+        this.innerHTML = isPaused ? '<i class="fa-solid fa-play mr-1"></i> RESUME' : '<i class="fa-solid fa-pause mr-1"></i> PAUSE';
+        this.classList.toggle('bg-amber-600', isPaused);
+      });
+
+      document.querySelectorAll('.speed-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.speed-btn').forEach(b => {
+            b.classList.remove('bg-sky-600', 'text-white', 'font-bold');
+            b.classList.add('text-slate-400');
+          });
+          btn.classList.add('bg-sky-600', 'text-white', 'font-bold');
+          btn.classList.remove('text-slate-400');
+          simSpeed = parseFloat(btn.dataset.speed);
+        });
+      });
+
+      // Stress breakdown button
+      document.getElementById('btn-stress-random').addEventListener('click', () => {
+        const victim = nodes[Math.floor(Math.random() * nodes.length)];
+        victim.health = 0;
+        victim.isBroken = true;
+        spawnSparks(victim.x, victim.y, 25, '#ef4444');
+        dispatchDroneForNode(victim.id);
+        if (selectedNodeId === victim.id) updateInspectorContent();
+      });
+
+      // Category Pill Jump Buttons
+      document.querySelectorAll('.cat-pill').forEach(pill => {
+        pill.addEventListener('click', () => {
+          const catIdx = parseInt(pill.dataset.cat);
+          const firstInCat = nodes.find(n => n.cat === catIdx);
+          if (firstInCat) {
+            camera.x = canvas.width / 2 - firstInCat.x * camera.zoom;
+            camera.y = canvas.height / 2 - (firstInCat.y + 150) * camera.zoom;
+          }
+        });
+      });
+
+      // Tab bar navigation
+      const tabs = [
+        { btn: 'tab-btn-inspector', view: 'tab-view-inspector' },
+        { btn: 'tab-btn-fleet', view: 'tab-view-fleet' },
+        { btn: 'tab-btn-settings', view: 'tab-view-settings' }
+      ];
+
+      tabs.forEach(t => {
+        document.getElementById(t.btn).addEventListener('click', () => {
+          tabs.forEach(o => {
+            const b = document.getElementById(o.btn);
+            const v = document.getElementById(o.view);
+            if (o.btn === t.btn) {
+              b.classList.add('border-sky-500', 'text-sky-400', 'font-bold');
+              b.classList.remove('border-transparent', 'text-slate-400');
+              v.classList.remove('hidden');
+            } else {
+              b.classList.remove('border-sky-500', 'text-sky-400', 'font-bold');
+              b.classList.add('border-transparent', 'text-slate-400');
+              v.classList.add('hidden');
+            }
+          });
+        });
+      });
+
+      // Spawn drone button
+      document.getElementById('btn-spawn-drone').addEventListener('click', () => {
+        if (drones.length >= 10) return;
+        const newDrone = createDrone(++droneCounter, nodes[0].x, nodes[0].y);
+        drones.push(newDrone);
+      });
+
+      // Wear rate slider
+      document.getElementById('slider-wear').addEventListener('input', function() {
+        globalWearMult = parseFloat(this.value);
+        document.getElementById('settings-wear-val').innerText = `${globalWearMult.toFixed(1)}x`;
+      });
+
+      // Topology preset buttons
+      document.getElementById('btn-preset-dense').addEventListener('click', () => {
+        generateHighDensityMesh();
+        updateHUD();
+      });
+
+      document.getElementById('btn-preset-pipeline').addEventListener('click', () => {
+        generateLinearPipelinePreset();
+        updateHUD();
+      });
+
+      document.getElementById('btn-preset-clear').addEventListener('click', () => {
+        conduits = [];
+        nodes.forEach(n => { n.outgoing = []; n.incoming = []; });
+        updateHUD();
+      });
+
+      // Inspector Action Buttons
+      document.getElementById('btn-inspect-dispatch').addEventListener('click', () => {
+        if (selectedNodeId) {
+          const target = nodeMap.get(selectedNodeId);
+          if (target) {
+            // Find an available or closest drone
+            const drone = drones.find(d => d.state === 'idle') || drones[0];
+            planDroneMultiStopMission(drone, target);
+          }
+        }
+      });
+
+      document.getElementById('btn-inspect-jam').addEventListener('click', () => {
+        if (selectedNodeId) {
+          const target = nodeMap.get(selectedNodeId);
+          if (target) {
+            target.health = 0;
+            target.isBroken = true;
+            spawnSparks(target.x, target.y, 20, '#ef4444');
+            dispatchDroneForNode(target.id);
+            updateInspectorContent();
+          }
+        }
+      });
+
+      document.getElementById('btn-inspect-clear-links').addEventListener('click', () => {
+        if (selectedNodeId) {
+          removeConduitsForNode(selectedNodeId);
+          updateHUD();
+        }
+      });
+    }
+
+    /* =========================================================================
+       8. UI / HUD / INSPECTOR UPDATER
+       ========================================================================= */
+    function inspectNode(node) {
+      document.getElementById('inspector-placeholder').classList.add('hidden');
+      document.getElementById('inspector-content').classList.remove('hidden');
+
+      document.getElementById('inspect-name').innerText = node.name;
+      document.getElementById('inspect-desc').innerText = node.desc;
+      const catBadge = document.getElementById('inspect-cat-badge');
+      catBadge.innerText = `${node.catCode} // ZONE 0${node.cat + 1}`;
+      catBadge.style.color = node.color;
+      catBadge.style.borderColor = `${node.color}66`;
+
+      // Build Recipe DOM
+      const recipeEl = document.getElementById('inspect-recipe-list');
+      recipeEl.innerHTML = node.repairRecipe.map(r => `
+        <div class="flex justify-between items-center p-1.5 rounded bg-slate-900 border border-slate-800 text-[11px]">
+          <span class="text-slate-300"><i class="fa-solid fa-cube mr-1 text-amber-400"></i> ${r.label}</span>
+          <span class="font-bold text-amber-300 font-mono-tech">${r.count} required</span>
+        </div>
+      `).join('');
+
+      updateInspectorContent();
+    }
+
+    function updateInspectorContent() {
+      if (!selectedNodeId) return;
+      const node = nodeMap.get(selectedNodeId);
+      if (!node) return;
+
+      const healthVal = document.getElementById('inspect-health-val');
+      const healthBar = document.getElementById('inspect-health-bar');
+      const statusText = document.getElementById('inspect-status-text');
+
+      healthVal.innerText = `${Math.round(node.health)}%`;
+      healthVal.className = `font-bold ${node.isBroken ? 'text-rose-400' : node.health > 40 ? 'text-emerald-400' : 'text-amber-400'}`;
+
+      healthBar.style.width = `${node.health}%`;
+      healthBar.className = `h-full transition-all duration-300 ${node.isBroken ? 'bg-rose-500' : node.health > 40 ? 'bg-emerald-500' : 'bg-amber-500'}`;
+
+      statusText.innerText = node.isBroken ? 'STATUS: CRITICAL JAM' : 'STATUS: OPERATIONAL';
+      statusText.className = node.isBroken ? 'text-rose-400 font-bold' : 'text-emerald-400 font-bold';
+
+      // Buffers
+      const inVal = document.getElementById('inspect-in-val');
+      const inBar = document.getElementById('inspect-in-bar');
+      const outVal = document.getElementById('inspect-out-val');
+      const outBar = document.getElementById('inspect-out-bar');
+
+      inVal.innerText = `${node.cat === 0 ? '∞' : node.inBuffer} / ${node.maxBuffer}`;
+      inBar.style.width = `${node.cat === 0 ? 100 : (node.inBuffer / node.maxBuffer) * 100}%`;
+
+      outVal.innerText = `${node.outBuffer} / ${node.maxBuffer}`;
+      outBar.style.width = `${(node.outBuffer / node.maxBuffer) * 100}%`;
+    }
+
+    function updateHUD() {
+      // Header status
+      document.getElementById('stat-links').innerText = conduits.length;
+
+      const avgHealth = Math.round(nodes.reduce((acc, n) => acc + n.health, 0) / nodes.length);
+      const healthEl = document.getElementById('stat-plant-health');
+      healthEl.innerText = `${avgHealth}%`;
+      healthEl.className = avgHealth > 60 ? 'text-emerald-400 font-bold' : avgHealth > 30 ? 'text-amber-400 font-bold' : 'text-rose-400 font-bold';
+
+      document.getElementById('stat-repairs').innerText = totalFleetRepairs;
+
+      // Settings tab stats
+      document.getElementById('metric-payloads').innerText = payloads.length;
+      document.getElementById('metric-broken').innerText = nodes.filter(n => n.isBroken).length;
+      document.getElementById('metric-drones-count').innerText = drones.length;
+
+      // Fleet tab list
+      const fleetContainer = document.getElementById('fleet-drones-container');
+      if (fleetContainer) {
+        fleetContainer.innerHTML = drones.map(d => {
+          const stopsLeft = d.itinerary ? Math.max(0, d.itinerary.length - d.currentLegIndex) : 0;
+          return `
+            <div class="tech-panel p-2.5 rounded-lg border border-slate-800 space-y-1">
+              <div class="flex justify-between items-center text-xs">
+                <span class="font-bold text-slate-200 flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full ${d.state === 'repairing' ? 'bg-sky-400 animate-ping' : d.state === 'routing_gather' ? 'bg-amber-400' : 'bg-emerald-400'}"></span>
+                  ${d.id}
+                </span>
+                <span class="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded ${d.state === 'repairing' ? 'bg-sky-950 text-sky-400' : d.state === 'routing_gather' ? 'bg-amber-950 text-amber-300' : 'bg-slate-900 text-slate-400'}">
+                  ${d.state.replace('_', ' ')}
+                </span>
+              </div>
+              <p class="text-[11px] text-slate-400 leading-tight">${d.activeTaskDesc}</p>
+              ${stopsLeft > 0 ? `<div class="text-[10px] text-amber-400 font-bold"><i class="fa-solid fa-map-pin mr-1"></i> ${stopsLeft} Stop(s) in Current Itinerary</div>` : ''}
+            </div>
+          `;
+        }).join('');
+      }
+
+      updateInspectorContent();
+    }
+
+    /* =========================================================================
+       9. MASTER ANIMATION TICK
+       ========================================================================= */
+    let lastTime = performance.now();
+    let hudTimer = 0;
+
+    function gameLoop(now) {
+      const dt = Math.min(0.1, (now - lastTime) / 1000);
+      lastTime = now;
+
+      updateSimulation(dt);
+      renderCanvas();
+
+      hudTimer += dt;
+      if (hudTimer > 0.1) {
+        updateHUD();
+        hudTimer = 0;
+      }
+
+      requestAnimationFrame(gameLoop);
+    }
+
+    // Launch Application
+    window.onload = function() {
+      resizeCanvas();
+      positionNodesInGrid();
+      generateHighDensityMesh();
+      setupInteractions();
+      requestAnimationFrame(gameLoop);
+    };
+  </script>
+</body>
+</html>
