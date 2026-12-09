@@ -20,4 +20,4 @@
 
 [Virus staying alive](https://iscrc.github.io/xprize/paleometapop_sparse_virus_survival.html)
 
-[Autonomous Self Replicating Factory, a start](https://iscrc.github.io/xprize/industrial_ecosystems.html)
+[Autonomous Self Replicating Factory, a start](https://iscrc.github.io/xprize/industrial_ecosystem.html)
